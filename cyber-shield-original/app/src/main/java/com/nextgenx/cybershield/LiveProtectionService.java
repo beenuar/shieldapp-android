@@ -107,7 +107,7 @@ public final class LiveProtectionService extends Service {
                 (Build.VERSION.SDK_INT >= 23 ? android.app.PendingIntent.FLAG_IMMUTABLE : 0));
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26
             ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
-        return builder.setSmallIcon(android.R.drawable.ic_lock_lock)
+        return builder.setSmallIcon(R.drawable.ic_stat_shield)
             .setContentTitle("CYBER-SHIELD • Live protection ON")
             .setContentText(message).setContentIntent(pending).setOngoing(true).build();
     }
@@ -207,7 +207,7 @@ public final class LiveProtectionService extends Service {
                 (Build.VERSION.SDK_INT >= 23 ? android.app.PendingIntent.FLAG_IMMUTABLE : 0));
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26
             ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
-        nm.notify(id, builder.setSmallIcon(android.R.drawable.ic_dialog_alert)
+        nm.notify(id, builder.setSmallIcon(R.drawable.ic_stat_shield)
             .setContentTitle("CYBER-SHIELD • " + title).setContentText(summary)
             .setStyle(new Notification.BigTextStyle().bigText(detail))
             .setContentIntent(pending).setAutoCancel(true).build());
