@@ -30,6 +30,8 @@ public class MainActivity extends Activity {
     private static final int PICK_APK = 4102;
     private static final int PICK_FILE = 4103;
     private static final int PICK_FOLDER = 4104;
+    private static final int SAVE_PDF = 4105;
+    private String pendingPdfPath;
     private final int BG=0xFF08101F, PANEL=0xFF14243B, BLUE=0xFF1769E0, MUTED=0xFF9FB0C8;
     private final Set<String> sensitive = new HashSet<>(Arrays.asList(
         "android.permission.READ_SMS","android.permission.RECEIVE_SMS","android.permission.SEND_SMS","android.permission.RECEIVE_MMS",
@@ -129,7 +131,8 @@ public class MainActivity extends Activity {
         results.addView(text("Your result will appear here after the scan.",12,MUTED,false));
 
         gap(8);
-        addButton("Download / Share PDF report",this::shareReport);
+        addButton("Download PDF report",this::downloadReport);
+        addButton("Share PDF report",this::shareReport);
 
         section("SCAN HISTORY");
         history=new LinearLayout(this);
@@ -255,28 +258,29 @@ public class MainActivity extends Activity {
             .setPositiveButton("OK",null).show();
     }
 
-    private void shareReport() {
+    private File createPdfReport() {
         if(latestReport==null || latestReport.trim().isEmpty() || latestReport.equals("CYBER-SHIELD security report")) {
             Toast.makeText(this,"Scan an APK first to create its report.",Toast.LENGTH_LONG).show();
-            return;
+            return null;
         }
-        java.io.File reportDir=new java.io.File(getCacheDir(),"reports");
+        File reportDir=new File(getCacheDir(),"reports");
         if(!reportDir.exists() && !reportDir.mkdirs()) {
             Toast.makeText(this,"Could not create report folder.",Toast.LENGTH_LONG).show();
-            return;
+            return null;
         }
-        java.io.File pdf=new java.io.File(reportDir,"cyber-shield-apk-report.pdf");
+        File pdf=new File(reportDir,"cyber-shield-apk-report.pdf");
         android.graphics.pdf.PdfDocument document=new android.graphics.pdf.PdfDocument();
         try {
             android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
             paint.setColor(android.graphics.Color.rgb(20,35,60));
-            paint.setTextSize(12f);
             android.graphics.pdf.PdfDocument.Page page=document.startPage(
                 new android.graphics.pdf.PdfDocument.PageInfo.Builder(595,842,1).create());
             android.graphics.Canvas canvas=page.getCanvas();
-            paint.setTextSize(20f); paint.setTypeface(android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD));
+            paint.setTextSize(20f);
+            paint.setTypeface(android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD));
             canvas.drawText("CYBER-SHIELD",40,52,paint);
-            paint.setTextSize(11f); paint.setTypeface(android.graphics.Typeface.create("sans-serif",0));
+            paint.setTextSize(11f);
+            paint.setTypeface(android.graphics.Typeface.create("sans-serif",0));
             canvas.drawText("APK SAFETY REPORT",40,75,paint);
             paint.setTextSize(10f);
             int y=105;
@@ -284,8 +288,7 @@ public class MainActivity extends Activity {
                 String remaining=paragraph;
                 if(remaining.isEmpty()) { y+=10; continue; }
                 while(!remaining.isEmpty()) {
-                    int max=86;
-                    int cut=Math.min(max,remaining.length());
+                    int cut=Math.min(86,remaining.length());
                     if(cut<remaining.length()) {
                         int space=remaining.lastIndexOf(' ',cut);
                         if(space>20) cut=space;
@@ -295,29 +298,50 @@ public class MainActivity extends Activity {
                     y+=16;
                     if(y>800) {
                         document.finishPage(page);
-                        page=document.startPage(new android.graphics.pdf.PdfDocument.PageInfo.Builder(595,842,document.getPages().size()+1).create());
-                        canvas=page.getCanvas(); y=50;
+                        page=document.startPage(new android.graphics.pdf.PdfDocument.PageInfo.Builder(
+                            595,842,document.getPages().size()+1).create());
+                        canvas=page.getCanvas();
+                        y=50;
                     }
                 }
             }
             document.finishPage(page);
             try(FileOutputStream out=new FileOutputStream(pdf)) { document.writeTo(out); }
-            android.net.Uri uri=androidx.core.content.FileProvider.getUriForFile(
-                this,getPackageName()+".fileprovider",pdf);
+            return pdf;
+        } catch(Exception e) {
+            Toast.makeText(this,"Could not create PDF report: "+e.getMessage(),Toast.LENGTH_LONG).show();
+            return null;
+        } finally { document.close(); }
+    }
+
+    private void downloadReport() {
+        File pdf=createPdfReport();
+        if(pdf==null) return;
+        pendingPdfPath=pdf.getAbsolutePath();
+        Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        save.addCategory(Intent.CATEGORY_OPENABLE);
+        save.setType("application/pdf");
+        save.putExtra(Intent.EXTRA_TITLE,"CYBER-SHIELD-APK-Report.pdf");
+        startActivityForResult(save,SAVE_PDF);
+    }
+
+    private void shareReport() {
+        File pdf=createPdfReport();
+        if(pdf==null) return;
+        try {
+            Uri uri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".fileprovider",pdf);
             Intent send=new Intent(Intent.ACTION_SEND);
             send.setType("application/pdf");
             send.putExtra(Intent.EXTRA_SUBJECT,"CYBER-SHIELD APK safety report");
             send.putExtra(Intent.EXTRA_TEXT,"APK scan report from CYBER-SHIELD. Static checks only; not a guarantee of safety.");
             send.putExtra(Intent.EXTRA_STREAM,uri);
             send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(Intent.createChooser(send,"Share or save PDF report"));
+            startActivity(Intent.createChooser(send,"Share PDF report"));
         } catch(Exception e) {
-            Toast.makeText(this,"Could not create PDF report: "+e.getMessage(),Toast.LENGTH_LONG).show();
-        } finally {
-            document.close();
+            Toast.makeText(this,"Could not share PDF report: "+e.getMessage(),Toast.LENGTH_LONG).show();
         }
     }
-    
+
     private void openAppSettings(String packageName) {
         try { startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+packageName))); }
         catch(Exception e) { Toast.makeText(this,"Could not open app settings.",Toast.LENGTH_SHORT).show(); }
@@ -377,6 +401,19 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==SAVE_PDF && resultCode==RESULT_OK && data!=null && data.getData()!=null) {
+            try(InputStream in=new FileInputStream(new File(pendingPdfPath));
+                OutputStream out=getContentResolver().openOutputStream(data.getData())) {
+                if(out==null) throw new IOException("Selected download location could not be opened");
+                byte[] buffer=new byte[8192]; int n;
+                while((n=in.read(buffer))>0) out.write(buffer,0,n);
+                Toast.makeText(this,"PDF report saved successfully.",Toast.LENGTH_LONG).show();
+            } catch(Exception e) {
+                Toast.makeText(this,"Could not save PDF: "+e.getMessage(),Toast.LENGTH_LONG).show();
+            }
+            pendingPdfPath=null;
+            return;
+        }
         if(requestCode==7202) {
             if(resultCode==RESULT_OK) startAdultFilterService();
             else Toast.makeText(this,"Adult-content filter permission was not granted.",Toast.LENGTH_LONG).show();
