@@ -56,6 +56,12 @@ public class MainActivity extends Activity {
         try { stopService(new Intent(this,AdultFilterVpnService.class)); } catch(Exception ignored) {}
         getSharedPreferences("adult_filter",0).edit().putBoolean("enabled",false).apply();
         buildHome();
+        if(getSharedPreferences("live_protection",0).getBoolean("enabled",true)) {
+            if(android.os.Build.VERSION.SDK_INT>=33 &&
+                checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},7302);
+            } else startLiveProtectionService();
+        }
         handleIncomingWebLink(getIntent());
     }
 
@@ -222,7 +228,6 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        checkPermissionChanges();
     }
 
         private int dp(float value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
@@ -276,62 +281,52 @@ public class MainActivity extends Activity {
 
         LinearLayout brand=new LinearLayout(this); brand.setOrientation(1);
         brand.addView(text("◈  CYBER-SHIELD",25,INK,true));
-        brand.addView(text("Simple protection. Clear answers.",14,MUTED,false));
+        brand.addView(text("Automatic phone safety • Clear alerts",14,MUTED,false));
         root.addView(brand);
         gap(18);
 
+        boolean live=getSharedPreferences("live_protection",0).getBoolean("enabled",true);
         LinearLayout hero=new LinearLayout(this); hero.setOrientation(1);
         hero.setPadding(dp(18),dp(18),dp(18),dp(18)); hero.setBackground(bg(SOFT,20));
-        hero.addView(text("🛡",36,INK,true));
-        hero.addView(text("Your phone safety centre",21,INK,true));
-        hero.addView(text("Check installed apps, device settings and selected files. We show review-worthy signals, not guesses.",13,INK,false));
+        hero.addView(text(live?"🛡  LIVE PROTECTION":"🛡  PROTECTION PAUSED",19,INK,true));
+        hero.addView(text(live
+            ? "CYBER-SHIELD is monitoring Android-visible app permission changes, new app installs and network safety signals in the background."
+            : "Background monitoring is paused. Turn it on to receive supported security alerts.",13,INK,false));
         root.addView(hero);
+        gap(12);
 
-        gap(14);
-        Button scan=button("SCAN MY DEVICE",this::runScamDeviceScan);
-        scan.setTextSize(18); scan.setMinHeight(dp(64));
-        scan.setBackground(bg(BLUE,18));
-        root.addView(scan,new LinearLayout.LayoutParams(-1,-2));
-        root.addView(text("One tap • On-device checks • Clear report",11,MUTED,false));
+        Button protect=button(live?"PAUSE LIVE PROTECTION":"TURN ON LIVE PROTECTION",
+            live?this::stopLiveProtection:this::enableLiveProtection);
+        protect.setTextSize(16); protect.setMinHeight(dp(62));
+        protect.setBackground(bg(BLUE,18));
+        root.addView(protect,new LinearLayout.LayoutParams(-1,-2));
+        root.addView(text("A persistent Android notification stays visible while live protection runs.",11,MUTED,false));
 
-        section("QUICK PROTECTION TOOLS");
-        addButton("▦  Scan a QR code",this::scanQr);
-        addButton("⬇  Check an APK file",this::pickApk);
-        addButton("↗  Check a website link",this::showUrlDialog);
-        addButton("🔔  New app install alerts",()->showInstallWatcherInfo());
-        addButton("🛡  Protect links opened by other apps",this::requestDefaultLinkProtection);
-        root.addView(text("Set CYBER-SHIELD as the default link handler in Android. Supported QR scanners that send web links to Android will be checked before opening.",11,MUTED,false));
-        addButton(getSharedPreferences("permission_watch",0).getBoolean("enabled",false)
-            ? "✓  Permission change alerts: ON" : "＋  Turn on permission change alerts",this::togglePermissionMonitor);
+        section("LINK & QR PROTECTION");
+        card("Automatic link review",
+            "Set CYBER-SHIELD as Android's default browser/link handler once. Supported QR scanners and apps that send HTTP/HTTPS links through Android will be checked before opening. Links opened inside another app's private webview cannot be intercepted.");
+        addButton("Enable link protection",this::requestDefaultLinkProtection);
 
-        section("DEVICE & FAMILY SAFETY");
-        addButton("Set up adult-content blocking",this::toggleAdultFilter);
-        root.addView(text("Android Private DNS setup. No VPN key icon. Some apps or encrypted DNS can bypass filtering.",11,MUTED,false));
-        addButton("Choose a folder for extra APK checks",this::pickWatchFolder);
-        String watched=getSharedPreferences("folder_watch",0).getString("tree_name",null);
-        if(watched!=null) {
-            card("Folder monitoring is set",watched+" • Android may defer background checks.");
-            addButton("Turn off folder monitoring",this::stopFolderWatch);
-        }
-
-        section("LATEST DEVICE SCAN RESULT");
-        status=text("Ready to scan",16,INK,true); root.addView(status);
-        summary=text("Tap SCAN MY DEVICE to begin.",13,MUTED,false); root.addView(summary);
+        section("LIVE SECURITY REPORT");
+        status=text(live?"Live protection is enabled":"Live protection is paused",16,INK,true);
+        root.addView(status);
+        summary=text("New high-confidence signals and supported activity alerts are added to history automatically.",13,MUTED,false);
+        root.addView(summary);
         results=new LinearLayout(this); results.setOrientation(1); root.addView(results);
-        results.addView(text("Your scan results will appear here.",12,MUTED,false));
+        results.addView(text("Latest report: "+latestReport,12,MUTED,false));
         gap(8);
-        addButton("Download PDF report",this::downloadReport);
-        addButton("Share PDF report",this::shareReport);
+        addButton("Share latest security report",this::shareReport);
 
-        section("SCAN & ALERT HISTORY");
+        section("RECENT ACTIVITY");
         history=new LinearLayout(this); history.setOrientation(1); root.addView(history);
         showHistory();
-        TextView clear=text("Clear scan history",13,0xFF8A6500,true);
+        TextView clear=text("Clear activity history",13,0xFF8A6500,true);
         clear.setPadding(dp(4),dp(12),dp(4),dp(12));
         clear.setOnClickListener(v->confirmClearHistory()); root.addView(clear);
 
         gap(14);
-        card("Privacy & scan limits","Checks run on this phone. Android restricts access to other apps’ private data and protected system areas. No scan can guarantee 100% malware detection.");
+        card("Protection limits",
+            "Android does not let ordinary apps inspect every other app's private screens, internal browser pages, protected files or every image being viewed. CYBER-SHIELD cannot silently close content inside unrelated apps. It blocks supported risky links before hand-off and alerts on signals Android exposes. A clean check is not a guarantee.");
         setContentView(shell);
         if(android.os.Build.VERSION.SDK_INT>=30) {
             page.setOnApplyWindowInsetsListener((view,insets) -> {
@@ -340,6 +335,49 @@ public class MainActivity extends Activity {
                 return insets;
             });
             page.requestApplyInsets();
+        }
+    }
+
+    private void enableLiveProtection() {
+        android.content.SharedPreferences prefs=getSharedPreferences("live_protection",0);
+        prefs.edit().putBoolean("enabled",true).apply();
+        if(android.os.Build.VERSION.SDK_INT>=33 &&
+            checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},7302);
+            return;
+        }
+        startLiveProtectionService();
+        buildHome();
+    }
+
+    private void startLiveProtectionService() {
+        try {
+            Intent service=new Intent(this,LiveProtectionService.class);
+            if(android.os.Build.VERSION.SDK_INT>=26) startForegroundService(service);
+            else startService(service);
+        } catch(Exception e) {
+            getSharedPreferences("live_protection",0).edit().putBoolean("enabled",false).apply();
+            Toast.makeText(this,"Android did not allow background protection to start. Open the app and try again.",Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void stopLiveProtection() {
+        getSharedPreferences("live_protection",0).edit().putBoolean("enabled",false).apply();
+        stopService(new Intent(this,LiveProtectionService.class));
+        buildHome();
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode,permissions,grantResults);
+        if(requestCode==7302) {
+            if(grantResults.length>0 && grantResults[0]==PackageManager.PERMISSION_GRANTED) {
+                startLiveProtectionService();
+                buildHome();
+            } else {
+                getSharedPreferences("live_protection",0).edit().putBoolean("enabled",false).apply();
+                Toast.makeText(this,"Notifications are needed for live security alerts. Protection remains paused.",Toast.LENGTH_LONG).show();
+                buildHome();
+            }
         }
     }
 
