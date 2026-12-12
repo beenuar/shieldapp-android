@@ -210,7 +210,7 @@ public class MainActivity extends Activity {
         String old=p.getString("items","");
         String now=System.currentTimeMillis()+"|"+s;
         String[] lines=(now+"\n"+old).split("\n");
-        StringBuilder b=new StringBuilder(); for(int i=0;i<Math.min(8,lines.length);i++) if(!lines[i].trim().isEmpty()) b.append(lines[i]).append("\n");
+        StringBuilder b=new StringBuilder(); for(int i=0;i<Math.min(100,lines.length);i++) if(!lines[i].trim().isEmpty()) b.append(lines[i]).append("\n");
         p.edit().putString("items",b.toString()).apply(); showHistory();
         if(page!=null && results!=null) results.post(() -> page.smoothScrollTo(0,results.getTop()));
     }
