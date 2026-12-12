@@ -29,6 +29,7 @@ public class MainActivity extends Activity {
     private String latestReport = "CYBER-SHIELD security report";
     private static final int PICK_APK = 4102;
     private static final int PICK_FILE = 4103;
+    private static final int PICK_FOLDER = 4104;
     private final int BG=0xFF08101F, PANEL=0xFF14243B, BLUE=0xFF1769E0, MUTED=0xFF9FB0C8;
     private final Set<String> sensitive = new HashSet<>(Arrays.asList(
         "android.permission.READ_SMS","android.permission.RECEIVE_SMS","android.permission.SEND_SMS","android.permission.RECEIVE_MMS",
@@ -114,6 +115,12 @@ public class MainActivity extends Activity {
         chooseFile.setPadding(4,4,4,10);
         chooseFile.setOnClickListener(v->pickAnyFile());
         root.addView(chooseFile);
+        TextView watchFolder=text("Select a Downloads folder for periodic background checks",12,0xFF6FA8FF,true);
+        watchFolder.setPadding(4,4,4,10);
+        watchFolder.setOnClickListener(v->pickWatchFolder());
+        root.addView(watchFolder);
+        String watched=getSharedPreferences("folder_watch",0).getString("tree_name",null);
+        if(watched!=null) root.addView(text("Background folder watch: "+watched+" (checks approximately every 15 minutes)",11,MUTED,false));
         TextView share=text("Share latest security report",12,0xFF6FA8FF,true);
         share.setPadding(4,4,4,10);
         share.setOnClickListener(v->shareReport());
@@ -351,6 +358,7 @@ public class MainActivity extends Activity {
         }
         if(requestCode==PICK_APK && resultCode==RESULT_OK && data!=null && data.getData()!=null) inspectApk(data.getData());
         if(requestCode==PICK_FILE && resultCode==RESULT_OK && data!=null && data.getData()!=null) inspectAnyFile(data.getData());
+        if(requestCode==PICK_FOLDER && resultCode==RESULT_OK && data!=null && data.getData()!=null) saveWatchFolder(data);
         if(requestCode==IntentIntegrator.REQUEST_CODE) {
             IntentResult result=IntentIntegrator.parseActivityResult(requestCode,resultCode,data);
             if(result!=null && result.getContents()!=null) {
@@ -358,6 +366,34 @@ public class MainActivity extends Activity {
             }
         }
     }
+    private void pickWatchFolder() {
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(i,PICK_FOLDER);
+    }
+
+    private void saveWatchFolder(Intent data) {
+        Uri uri=data.getData();
+        try {
+            int flags=data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            getContentResolver().takePersistableUriPermission(uri,flags);
+            String name=uri.getLastPathSegment()==null?"Selected folder":uri.getLastPathSegment();
+            getSharedPreferences("folder_watch",0).edit()
+                .putString("tree_uri",uri.toString()).putString("tree_name",name).apply();
+            androidx.work.PeriodicWorkRequest periodic=
+                new androidx.work.PeriodicWorkRequest.Builder(DownloadFolderWatchWorker.class,15,java.util.concurrent.TimeUnit.MINUTES).build();
+            androidx.work.WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+                "cyber_shield_folder_watch",androidx.work.ExistingPeriodicWorkPolicy.UPDATE,periodic);
+            androidx.work.OneTimeWorkRequest immediate=
+                new androidx.work.OneTimeWorkRequest.Builder(DownloadFolderWatchWorker.class).build();
+            androidx.work.WorkManager.getInstance(this).enqueue(immediate);
+            Toast.makeText(this,"Folder saved. Background checks will run periodically when Android allows.",Toast.LENGTH_LONG).show();
+            buildHome();
+        } catch(Exception e) {
+            Toast.makeText(this,"Could not save folder permission: "+e.getMessage(),Toast.LENGTH_LONG).show();
+        }
+    }
+
     private void pickAnyFile() {
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.setType("*/*");
