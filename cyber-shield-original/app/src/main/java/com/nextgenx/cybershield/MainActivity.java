@@ -31,7 +31,8 @@ public class MainActivity extends Activity {
     private static final int PICK_FILE = 4103;
     private static final int PICK_FOLDER = 4104;
     private static final int SAVE_PDF = 4105;
-    private String pendingPdfPath;\n    private static final int VAULT_UNLOCK_REQUEST=7402;
+    private String pendingPdfPath;
+    private static final int VAULT_UNLOCK_REQUEST=7402;
     private final int BG=0xFFFFFBF0, PANEL=0xFFFFFFFF, BLUE=0xFFFFC928, MUTED=0xFF62666F;
     private final int INK=0xFF252525, BORDER=0xFFFFE39A, SOFT=0xFFFFF4CC, GREEN=0xFF18794E, RED=0xFFB42318;
     private final Set<String> sensitive = new HashSet<>(Arrays.asList(
@@ -642,7 +643,12 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults) {
         super.onRequestPermissionsResult(requestCode,permissions,grantResults);
-        if(requestCode==7401) {\n            if(grantResults.length>0 && grantResults[0]==PackageManager.PERMISSION_GRANTED) runVoiceScamCheck();\n            else Toast.makeText(this,"Microphone permission is required for voice checking.",Toast.LENGTH_LONG).show();\n            return;\n        }\n        if(requestCode==7302) {
+        if(requestCode==7401) {
+            if(grantResults.length>0 && grantResults[0]==PackageManager.PERMISSION_GRANTED) runVoiceScamCheck();
+            else Toast.makeText(this,"Microphone permission is required for voice checking.",Toast.LENGTH_LONG).show();
+            return;
+        }
+        if(requestCode==7302) {
             if(grantResults.length>0 && grantResults[0]==PackageManager.PERMISSION_GRANTED) {
                 startLiveProtectionService();
                 buildHome();
@@ -963,7 +969,11 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
-        if(requestCode==VAULT_UNLOCK_REQUEST) {\n            if(resultCode==RESULT_OK) showVaultContents();\n            return;\n        }\n        if(requestCode==SAVE_PDF && resultCode==RESULT_OK && data!=null && data.getData()!=null) {
+        if(requestCode==VAULT_UNLOCK_REQUEST) {
+            if(resultCode==RESULT_OK) showVaultContents();
+            return;
+        }
+        if(requestCode==SAVE_PDF && resultCode==RESULT_OK && data!=null && data.getData()!=null) {
             try(InputStream in=new FileInputStream(new File(pendingPdfPath));
                 OutputStream out=getContentResolver().openOutputStream(data.getData())) {
                 if(out==null) throw new IOException("Selected download location could not be opened");
