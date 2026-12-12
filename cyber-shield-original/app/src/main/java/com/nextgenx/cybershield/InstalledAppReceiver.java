@@ -35,6 +35,7 @@ public class InstalledAppReceiver extends BroadcastReceiver {
 
         String appLabel = packageName;
         String note = "New app installed; permission review pending.";
+        boolean needsReview = false;
         try {
             PackageManager pm = context.getPackageManager();
             PackageInfo info;
@@ -53,6 +54,7 @@ public class InstalledAppReceiver extends BroadcastReceiver {
                     if (REVIEW_PERMISSIONS.contains(permission)) found.add(permission.substring(permission.lastIndexOf('.') + 1));
                 }
             }
+            needsReview = !found.isEmpty();
             note = found.isEmpty()
                 ? "New app installed: " + appLabel + " — no selected high-sensitivity permission request found."
                 : "New app installed: " + appLabel + " — review requested permissions: " + found;
@@ -70,7 +72,7 @@ public class InstalledAppReceiver extends BroadcastReceiver {
             if (!lines[i].trim().isEmpty()) saved.append(lines[i]).append("\n");
         }
         prefs.edit().putString("items", saved.toString()).apply();
-        postInstallNotice(context, appLabel, note);
+        if (needsReview) postInstallNotice(context, appLabel, note);
     }
 
     private void postInstallNotice(Context context, String appLabel, String note) {
