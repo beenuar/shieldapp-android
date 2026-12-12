@@ -218,7 +218,7 @@ public class MainActivity extends Activity {
         }
         if(flagged==0)results.addView(text("No selected sensitive permissions found in the launcher-visible app list.",12,0xFF7DDBB0,false));
         if(unreadable>0)results.addView(text("Could not inspect "+unreadable+" app(s); Android package visibility or package state may restrict details.",11,0xFFFFC66D,false));
-        else results.addView(text("A permission request is not proof of malware. Check whether the app's purpose justifies it.",11,MUTED,false));
+        results.addView(text("A permission request is not proof of malware. Check whether the app's purpose justifies it.",11,MUTED,false));
         setStatus("App permission scan complete",checked+" launcher-visible apps checked • "+flagged+" need permission review");
         latestReport="CYBER-SHIELD APP PERMISSION REPORT\nLauncher-visible apps checked: "+checked+"\nApps with selected sensitive permission requests: "+flagged+"\nApps not inspected: "+unreadable+"\nAndroid package visibility limits this list; it is not a complete inventory. A permission request is not proof of malware.";
         saveHistory("Installed app permission scan: "+checked+" apps, "+flagged+" flagged for review");
