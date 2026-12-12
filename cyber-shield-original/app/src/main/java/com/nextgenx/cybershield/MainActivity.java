@@ -124,8 +124,13 @@ public class MainActivity extends Activity {
             }
             for(String item:old) if(!current.contains(item)) {
                 String[] p=item.split("\\|",3);
-                if(p.length==3 && current.stream().noneMatch(v->v.startsWith(p[0]+"|"+p[1]+"|")))
-                    changes.add(p[0]+": permission request no longer listed — "+p[1].substring(p[1].lastIndexOf('.')+1));
+                if(p.length==3) {
+                    boolean stillListed=false;
+                    for(String value:current) {
+                        if(value.startsWith(p[0]+"|"+p[1]+"|")) { stillListed=true; break; }
+                    }
+                    if(!stillListed) changes.add(p[0]+": permission request no longer listed — "+p[1].substring(p[1].lastIndexOf('.')+1));
+                }
             }
             prefs.edit().putStringSet("snapshot",current).apply();
             if(!changes.isEmpty()) {
@@ -770,7 +775,7 @@ public class MainActivity extends Activity {
         results.addView(text(source+": "+u,12,INK,true));
         if(warnings.isEmpty())results.addView(text("No basic warning pattern detected. This does NOT mean the website is safe.",13,0xFF8A6500,false));
         else for(String w:warnings)results.addView(text("⚠ "+w,12,0xFF8A6500,false));
-        results.addView(text("Never enter passwords, OTPs or payment details on a link received unexpectedly. This check is offline and cannot confirm site reputation.",11,MUTED,false));
+        results.addView(text("The QR destination has NOT been opened. Review it before opening. Never enter passwords, OTPs or payment details on an unexpected link.",11,MUTED,false));
         setStatus("Link check finished",warnings.size()+" warning pattern(s) found • no live reputation lookup");
         latestReport="CYBER-SHIELD LINK CHECK\n"+source+": "+u+"\nWarnings: "+(warnings.isEmpty()?"No basic warning pattern detected":joinStrings(warnings,"; "))+"\nOffline heuristic only; no reputation lookup.";
         saveHistory(source+" checked: "+warnings.size()+" warning(s)");
