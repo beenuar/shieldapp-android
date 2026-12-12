@@ -86,71 +86,63 @@ public class MainActivity extends Activity {
         page=new ScrollView(this);
         root=new LinearLayout(this);
         root.setOrientation(1);
-        root.setPadding(20,22,20,24);
+        root.setPadding(20,26,20,28);
         root.setBackgroundColor(BG);
         page.addView(root,new ScrollView.LayoutParams(-1,-2));
         shell.addView(page,new LinearLayout.LayoutParams(-1,0,1f));
 
         root.addView(text("◈  CYBER-SHIELD",25,Color.WHITE,true));
-        root.addView(text("One scan. A clearer view of your device.",13,MUTED,false));
-        gap(18);
+        root.addView(text("Simple APK safety checker",14,MUTED,false));
+        gap(24);
         LinearLayout hero=new LinearLayout(this);
-        hero.setOrientation(1); hero.setPadding(18,18,18,18); hero.setBackground(bg(PANEL,20));
-        hero.addView(text("🛡",38,Color.WHITE,true));
-        hero.addView(text("SCAM MY DEVICE",21,Color.WHITE,true));
-        status=text("Protection check is ready",14,0xFFB7C7DC,false); hero.addView(status);
-        summary=text("Tap the single button below to check visible installed apps, device security and network status.",12,MUTED,false); hero.addView(summary);
+        hero.setOrientation(1);
+        hero.setPadding(20,22,20,22);
+        hero.setBackground(bg(PANEL,20));
+        hero.addView(text("🛡",40,Color.WHITE,true));
+        hero.addView(text("Check suspicious APK files",20,Color.WHITE,true));
+        hero.addView(text("Choose an APK installer. CYBER-SHIELD checks its Android metadata, requested permissions, signing certificate and file hash.",13,MUTED,false));
         root.addView(hero);
 
-        section("WHAT THE DEVICE SCAN CHECKS");
-        card("Installed apps","Reviews Android-visible apps for selected sensitive permission requests. A permission request is a review signal, not proof of a scam.");
-        card("Device security","Checks Android version, security patch date and whether a secure screen lock is enabled.");
-        card("Network status","Checks whether Wi-Fi, mobile data or VPN transport is active. It does not certify router safety.");
-        card("Files and APKs","Android requires the owner to select files or folders for access. This build does not silently read every private file or inspect other apps' private storage.");
-        TextView chooseApk=text("Tap here to choose and inspect an APK file",12,0xFF6FA8FF,true);
-        chooseApk.setPadding(4,4,4,10);
-        chooseApk.setOnClickListener(v->pickApk());
-        root.addView(chooseApk);
-        TextView chooseFile=text("Choose any downloaded file for a safety check",12,0xFF6FA8FF,true);
-        chooseFile.setPadding(4,4,4,10);
-        chooseFile.setOnClickListener(v->pickAnyFile());
-        root.addView(chooseFile);
-        TextView watchFolder=text("Select a Downloads folder for periodic background checks",12,0xFF6FA8FF,true);
-        watchFolder.setPadding(4,4,4,10);
-        watchFolder.setOnClickListener(v->pickWatchFolder());
-        root.addView(watchFolder);
+        gap(18);
+        Button scan=button("SCAN MY DEVICE",this::pickApk);
+        scan.setTextSize(18);
+        scan.setTypeface(null,Typeface.BOLD);
+        scan.setPadding(12,18,12,18);
+        root.addView(scan,new LinearLayout.LayoutParams(-1,-2));
+
+        gap(10);
+        addButton("Choose Downloads folder for new APK checks",this::pickWatchFolder);
         String watched=getSharedPreferences("folder_watch",0).getString("tree_name",null);
         if(watched!=null) {
-            root.addView(text("Background folder watch: "+watched+" (checks approximately every 15 minutes; Android may defer)",11,MUTED,false));
-            TextView stopWatch=text("Turn off folder monitoring",11,0xFFFFC66D,true);
-            stopWatch.setPadding(4,4,4,10);
-            stopWatch.setOnClickListener(v->stopFolderWatch());
-            root.addView(stopWatch);
+            root.addView(text("Folder monitoring: "+watched+" (Android may defer periodic checks)",11,MUTED,false));
+            addButton("Turn off folder monitoring",this::stopFolderWatch);
         }
-        TextView share=text("Share latest security report",12,0xFF6FA8FF,true);
-        share.setPadding(4,4,4,10);
-        share.setOnClickListener(v->shareReport());
-        root.addView(share);
 
-        section("LATEST SCAN REPORT");
-        results=new LinearLayout(this); results.setOrientation(1); root.addView(results);
-        results.addView(text("No device scan has been run yet.",12,MUTED,false));
-        section("SCAM HISTORY");
-        history=new LinearLayout(this); history.setOrientation(1); root.addView(history); showHistory();
+        section("LATEST APK SCAN RESULT");
+        status=text("Ready to scan",15,Color.WHITE,true);
+        root.addView(status);
+        summary=text("No APK has been checked yet. Tap SCAN MY DEVICE to choose an installer file.",13,MUTED,false);
+        root.addView(summary);
+        results=new LinearLayout(this);
+        results.setOrientation(1);
+        root.addView(results);
+        results.addView(text("Your result will appear here after the scan.",12,MUTED,false));
+
+        gap(8);
+        addButton("Download / Share PDF report",this::shareReport);
+
+        section("SCAN HISTORY");
+        history=new LinearLayout(this);
+        history.setOrientation(1);
+        root.addView(history);
+        showHistory();
+        TextView clear=text("Clear scan history",12,0xFFFFC66D,true);
+        clear.setPadding(4,12,4,12);
+        clear.setOnClickListener(v->confirmClearHistory());
+        root.addView(clear);
+
         gap(12);
-        section("ADULT CONTENT PROTECTION");
-        TextView filterInfo=text("Optional system DNS filter. When enabled, Android asks for VPN permission and DNS requests are sent to CleanBrowsing Family Filter, which blocks many adult and malicious domains. This is not perfect: browser Secure DNS/DoH, another VPN, direct-IP access or unsupported DNS traffic can bypass it. DNS lookups are processed by the filtering provider.",12,MUTED,false);
-        root.addView(filterInfo);
-        TextView filterToggle=text(getSharedPreferences("adult_filter",0).getBoolean("enabled",false)?"●  TURN OFF ADULT CONTENT FILTER":"○  ENABLE ADULT CONTENT FILTER",13,0xFF7DDBB0,true);
-        filterToggle.setPadding(4,12,4,12);
-        filterToggle.setOnClickListener(v->toggleAdultFilter());
-        root.addView(filterToggle);
-        root.addView(text("Local checks • No payment • No silent file upload",11,0xFF71849E,false));
-
-        Button scan=button("SCAM MY DEVICE",this::runScamDeviceScan);
-        scan.setTextSize(18); scan.setTypeface(null,Typeface.BOLD); scan.setPadding(12,15,12,15);
-        LinearLayout.LayoutParams scanLp=new LinearLayout.LayoutParams(-1,-2);
-        scanLp.setMargins(18,10,18,18); shell.addView(scan,scanLp);
+        root.addView(text("Privacy: APK checks run locally. This tool uses basic static indicators and is not a certified malware scanner. Android only allows folder checks after you select a folder.",11,MUTED,false));
         setContentView(shell);
     }
 
@@ -185,38 +177,9 @@ public class MainActivity extends Activity {
     }
 
     private void runScamDeviceScan() {
-        if(status!=null) status.setText("Scanning device-visible security signals…");
-        if(results!=null) results.removeAllViews();
-        scanApps();
-        final String appReport=latestReport;
-        results.addView(text("DEVICE SECURITY",13,0xFF6FA8FF,true));
-        android.app.KeyguardManager km=(android.app.KeyguardManager)getSystemService(KEYGUARD_SERVICE);
-        boolean lock=km!=null && km.isDeviceSecure();
-        String patch=android.os.Build.VERSION.SECURITY_PATCH;
-        results.addView(text("Android "+android.os.Build.VERSION.RELEASE+" • API "+android.os.Build.VERSION.SDK_INT,12,Color.WHITE,false));
-        results.addView(text("Security patch: "+(patch==null||patch.isEmpty()?"Not reported":patch),12,MUTED,false));
-        results.addView(text("Secure screen lock: "+(lock?"Enabled":"Not detected"),12,lock?0xFF7DDBB0:0xFFFFC66D,false));
-
-        results.addView(text("NETWORK STATUS",13,0xFF6FA8FF,true));
-        ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
-        Network active=cm==null?null:cm.getActiveNetwork();
-        NetworkCapabilities caps=active==null?null:cm.getNetworkCapabilities(active);
-        boolean wifi=caps!=null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
-        boolean cell=caps!=null && caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR);
-        boolean vpn=caps!=null && caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
-        results.addView(text("Connection: "+(caps==null?"Offline":wifi?"Wi-Fi":cell?"Mobile data":vpn?"VPN":"Other"),12,Color.WHITE,false));
-        results.addView(text("VPN transport: "+(vpn?"Detected":"Not detected"),12,MUTED,false));
-
-        latestReport=appReport+"\n\nDEVICE SECURITY\nAndroid: "+android.os.Build.VERSION.RELEASE+" / API "+android.os.Build.VERSION.SDK_INT+
-            "\nSecurity patch: "+patch+"\nSecure screen lock: "+lock+
-            "\n\nNETWORK STATUS\nConnection: "+(caps==null?"Offline":wifi?"Wi-Fi":cell?"Mobile data":vpn?"VPN":"Other")+
-            "\nVPN transport: "+vpn+
-            "\n\nSCOPE: Android-visible installed apps, selected permission indicators, device posture and connection type only. This is not a complete malware scan or a guarantee of safety.";
-        setStatus("Device scan complete","App permissions, device security and network status were checked. Review findings below.");
-        results.addView(text("SCOPE LIMIT",11,MUTED,false));
-        results.addView(text("Android limits package visibility and access to private app data. This scan cannot guarantee detection of every scam, malware file or website.",11,MUTED,false));
-        saveHistory("SCAM MY DEVICE: app, device and network checks completed");
+        pickApk();
     }
+
     private void setStatus(String s,String detail) { status.setText(s); summary.setText(detail); }
     private void saveHistory(String s) {
         android.content.SharedPreferences p=getSharedPreferences("scan_history",0);
@@ -293,11 +256,68 @@ public class MainActivity extends Activity {
     }
 
     private void shareReport() {
-        Intent send=new Intent(Intent.ACTION_SEND); send.setType("text/plain");
-        send.putExtra(Intent.EXTRA_SUBJECT,"CYBER-SHIELD security report");
-        send.putExtra(Intent.EXTRA_TEXT,latestReport+"\n\nLocal checks only; this is not a guarantee that the device or file is malware-free.");
-        startActivity(Intent.createChooser(send,"Share security report"));
+        if(latestReport==null || latestReport.trim().isEmpty() || latestReport.equals("CYBER-SHIELD security report")) {
+            Toast.makeText(this,"Scan an APK first to create its report.",Toast.LENGTH_LONG).show();
+            return;
+        }
+        java.io.File reportDir=new java.io.File(getCacheDir(),"reports");
+        if(!reportDir.exists() && !reportDir.mkdirs()) {
+            Toast.makeText(this,"Could not create report folder.",Toast.LENGTH_LONG).show();
+            return;
+        }
+        java.io.File pdf=new java.io.File(reportDir,"cyber-shield-apk-report.pdf");
+        android.graphics.pdf.PdfDocument document=new android.graphics.pdf.PdfDocument();
+        try {
+            android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            paint.setColor(android.graphics.Color.rgb(20,35,60));
+            paint.setTextSize(12f);
+            android.graphics.pdf.PdfDocument.Page page=document.startPage(
+                new android.graphics.pdf.PdfDocument.PageInfo.Builder(595,842,1).create());
+            android.graphics.Canvas canvas=page.getCanvas();
+            paint.setTextSize(20f); paint.setTypeface(android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD));
+            canvas.drawText("CYBER-SHIELD",40,52,paint);
+            paint.setTextSize(11f); paint.setTypeface(android.graphics.Typeface.create("sans-serif",0));
+            canvas.drawText("APK SAFETY REPORT",40,75,paint);
+            paint.setTextSize(10f);
+            int y=105;
+            for(String paragraph:latestReport.split("\\n")) {
+                String remaining=paragraph;
+                if(remaining.isEmpty()) { y+=10; continue; }
+                while(!remaining.isEmpty()) {
+                    int max=86;
+                    int cut=Math.min(max,remaining.length());
+                    if(cut<remaining.length()) {
+                        int space=remaining.lastIndexOf(' ',cut);
+                        if(space>20) cut=space;
+                    }
+                    canvas.drawText(remaining.substring(0,cut),40,y,paint);
+                    remaining=remaining.substring(cut).trim();
+                    y+=16;
+                    if(y>800) {
+                        document.finishPage(page);
+                        page=document.startPage(new android.graphics.pdf.PdfDocument.PageInfo.Builder(595,842,document.getPages().size()+1).create());
+                        canvas=page.getCanvas(); y=50;
+                    }
+                }
+            }
+            document.finishPage(page);
+            try(FileOutputStream out=new FileOutputStream(pdf)) { document.writeTo(out); }
+            android.net.Uri uri=androidx.core.content.FileProvider.getUriForFile(
+                this,getPackageName()+".fileprovider",pdf);
+            Intent send=new Intent(Intent.ACTION_SEND);
+            send.setType("application/pdf");
+            send.putExtra(Intent.EXTRA_SUBJECT,"CYBER-SHIELD APK safety report");
+            send.putExtra(Intent.EXTRA_TEXT,"APK scan report from CYBER-SHIELD. Static checks only; not a guarantee of safety.");
+            send.putExtra(Intent.EXTRA_STREAM,uri);
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(send,"Share or save PDF report"));
+        } catch(Exception e) {
+            Toast.makeText(this,"Could not create PDF report: "+e.getMessage(),Toast.LENGTH_LONG).show();
+        } finally {
+            document.close();
+        }
     }
+    
     private void openAppSettings(String packageName) {
         try { startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+packageName))); }
         catch(Exception e) { Toast.makeText(this,"Could not open app settings.",Toast.LENGTH_SHORT).show(); }
@@ -469,15 +489,23 @@ public class MainActivity extends Activity {
     }
 
     private void inspectApk(Uri uri) {
-        status.setText("Inspecting selected APK…");
+        setStatus("Scanning APK…","Reading the selected APK file. No installed apps are being scanned.");
         results.removeAllViews();
         File temp=null;
         try {
+            String displayName="selected.apk";
+            try(android.database.Cursor cursor=getContentResolver().query(uri,null,null,null,null)) {
+                if(cursor!=null && cursor.moveToFirst()) {
+                    int ix=cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                    if(ix>=0 && cursor.getString(ix)!=null) displayName=cursor.getString(ix);
+                }
+            }
+            if(!displayName.toLowerCase(Locale.US).endsWith(".apk"))
+                throw new IOException("Please select an APK installer file (.apk) only.");
             temp=File.createTempFile("cyber-check-",".apk",getCacheDir());
             long copied=0;
-            try (InputStream in=getContentResolver().openInputStream(uri);
-                 FileOutputStream out=new FileOutputStream(temp)) {
-                if (in == null) throw new IOException("Selected file could not be opened");
+            try(InputStream in=getContentResolver().openInputStream(uri); FileOutputStream out=new FileOutputStream(temp)) {
+                if(in==null) throw new IOException("Selected APK could not be opened");
                 byte[] buf=new byte[8192]; int n;
                 while((n=in.read(buf))>0) {
                     copied+=n;
@@ -485,41 +513,63 @@ public class MainActivity extends Activity {
                     out.write(buf,0,n);
                 }
             }
-            String hash=sha256(temp); PackageManager pm=getPackageManager();
+            String hash=sha256(temp);
+            PackageManager pm=getPackageManager();
             int apkFlags=PackageManager.GET_PERMISSIONS;
             apkFlags |= android.os.Build.VERSION.SDK_INT>=28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
             PackageInfo info=pm.getPackageArchiveInfo(temp.getAbsolutePath(),apkFlags);
-            results.removeAllViews();
-            String certificateHash=null;
-            results.addView(text("SHA-256: "+hash,11,0xFF7DDBB0,false));
-            if(info==null) results.addView(text("Android could not read this file as a valid APK. Treat it as untrusted.",13,0xFFFFC66D,false));
-            else {
+            int riskSignals=0;
+            List<String> findings=new ArrayList<>();
+            results.addView(text("FILE: "+displayName,15,Color.WHITE,true));
+            results.addView(text("Size: "+copied+" bytes",12,MUTED,false));
+            results.addView(text("SHA-256: "+hash,10,0xFF7DDBB0,false));
+            if(info==null) {
+                riskSignals++;
+                findings.add("Android could not parse this file as a valid APK.");
+                results.addView(text("HIGH RISK: Android could not read this as a valid APK.",14,0xFFFF8A8A,true));
+            } else {
                 results.addView(text("Package: "+info.packageName+"\nVersion: "+(info.versionName==null?"Unknown":info.versionName),13,Color.WHITE,false));
                 List<String> found=new ArrayList<>();
-                if(info.requestedPermissions!=null)for(String p:info.requestedPermissions)if(sensitive.contains(p))found.add(p.substring(p.lastIndexOf('.')+1));
-                results.addView(text("Selected sensitive permissions: "+(found.isEmpty()?"None detected":joinStrings(found,", ")),12,found.isEmpty()?0xFF7DDBB0:0xFFFFC66D,false));
-                int appFlags=info.applicationInfo==null?0:info.applicationInfo.flags;
-                boolean debug=(appFlags&ApplicationInfo.FLAG_DEBUGGABLE)!=0;
+                if(info.requestedPermissions!=null) for(String permission:info.requestedPermissions) {
+                    if(sensitive.contains(permission)) found.add(permission.substring(permission.lastIndexOf('.')+1).replace('_',' ').toLowerCase(Locale.US));
+                }
+                if(!found.isEmpty()) {
+                    riskSignals++;
+                    findings.add("Sensitive permission requests: "+joinStrings(found,", "));
+                    results.addView(text("REVIEW: Sensitive permission requests: "+joinStrings(found,", "),12,0xFFFFC66D,false));
+                } else {
+                    results.addView(text("No selected sensitive permissions detected.",12,0xFF7DDBB0,false));
+                }
+                boolean debug=info.applicationInfo!=null && (info.applicationInfo.flags&ApplicationInfo.FLAG_DEBUGGABLE)!=0;
+                if(debug) { riskSignals++; findings.add("APK is marked debuggable."); }
                 results.addView(text("Debuggable build: "+(debug?"Yes — review before installing":"No debug flag detected"),12,debug?0xFFFFC66D:0xFF7DDBB0,false));
-                results.addView(text("Requested permission count: "+(info.requestedPermissions==null?0:info.requestedPermissions.length),12,MUTED,false));
-                certificateHash=apkCertificateSha256(info);
-                results.addView(text("Signing certificate SHA-256: "+(certificateHash==null?"Not available":certificateHash),10,MUTED,false));
-                results.addView(text("A certificate fingerprint identifies the signer but does not establish that the signer is trusted.",11,MUTED,false));
-                results.addView(text("Metadata, permissions and signer fingerprint only: this is not a malware signature scan and cannot prove the APK is safe.",11,MUTED,false));
+                String cert=apkCertificateSha256(info);
+                if(cert==null) { riskSignals++; findings.add("Signing certificate fingerprint unavailable."); }
+                results.addView(text("Signing certificate SHA-256: "+(cert==null?"Not available":cert),10,MUTED,false));
+                results.addView(text("A signer fingerprint identifies the signing certificate; it does not prove that the publisher is trustworthy.",11,MUTED,false));
             }
-            setStatus("APK file check complete","File: "+temp.length()/1024+" KB • SHA-256 calculated");
-            latestReport="CYBER-SHIELD APK FILE REPORT\nPackage: "+(info==null?"Unrecognized APK":info.packageName)+"\nFile size: "+temp.length()+" bytes\nSHA-256: "+hash+"\nSigning certificate SHA-256: "+(certificateHash==null?"Not available":certificateHash)+"\nStatic metadata only, not malware detection.";
-            saveHistory("APK file metadata checked");
+            boolean review=riskSignals>0;
+            results.addView(text(review?"RESULT: REVIEW RECOMMENDED":"RESULT: No selected warning indicators found",15,review?0xFFFFC66D:0xFF7DDBB0,true));
+            results.addView(text("Important: these are static checks only. No antivirus signature database or cloud reputation service is used. A clean result does not guarantee the APK is safe.",11,MUTED,false));
+            latestReport="CYBER-SHIELD APK SAFETY REPORT\nDate: "+new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.US).format(new java.util.Date())+
+                "\nFile: "+displayName+"\nSize: "+copied+" bytes\nSHA-256: "+hash+
+                "\nPackage: "+(info==null?"Unrecognized APK":info.packageName)+
+                "\nVersion: "+(info==null?"Unknown":info.versionName)+
+                "\nRisk indicators: "+riskSignals+"\nResult: "+(review?"REVIEW RECOMMENDED":"No selected warning indicators found")+
+                "\nFindings: "+(findings.isEmpty()?"None from the selected static checks":joinStrings(findings,"; "))+
+                "\n\nLIMITATION: Static metadata and permission heuristics only. This is not a malware signature scan and cannot prove an APK safe.";
+            setStatus("APK scan complete",review?"Some indicators need your review. Read the result below.":"No selected warning indicators were found. This is not a safety guarantee.");
+            saveHistory("APK scan: "+displayName+" — "+(review?"review recommended":"no selected indicators"));
         } catch(Exception e) {
-            String reason=e.getMessage()==null?"unknown file error":e.getMessage();
-            setStatus("Could not inspect APK","File may be unreadable or unsupported: "+reason);
+            String reason=e.getMessage()==null?"unknown APK error":e.getMessage();
+            latestReport="CYBER-SHIELD APK SAFETY REPORT\nInspection failed: "+reason;
+            setStatus("APK scan failed",reason);
             results.removeAllViews();
-            results.addView(text("APK inspection failed: "+reason,12,0xFFFFC66D,false));
-            latestReport="CYBER-SHIELD APK FILE REPORT\nInspection failed: "+reason;
-            saveHistory("APK inspection failed");
-        }
-        finally { if(temp!=null)temp.delete(); }
+            results.addView(text("Could not scan APK: "+reason,13,0xFFFF8A8A,true));
+            saveHistory("APK scan failed");
+        } finally { if(temp!=null)temp.delete(); }
     }
+    
     private String apkCertificateSha256(PackageInfo info) {
         try {
             android.content.pm.Signature[] signatures=null;
