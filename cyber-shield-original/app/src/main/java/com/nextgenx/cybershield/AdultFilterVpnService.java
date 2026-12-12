@@ -179,6 +179,12 @@ public class AdultFilterVpnService extends VpnService {
         tunnel = null;
     }
 
+    @Override public void onRevoke() {
+        stopTunnel();
+        stopForeground(true);
+        stopSelf();
+    }
+
     @Override public void onDestroy() {
         stopTunnel();
         super.onDestroy();
