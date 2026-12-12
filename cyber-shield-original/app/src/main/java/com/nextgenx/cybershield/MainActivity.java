@@ -246,7 +246,7 @@ public class MainActivity extends Activity {
             setStatus("Could not inspect APK","File may be unreadable or unsupported: "+reason);
             results.removeAllViews();
             results.addView(text("APK inspection failed: "+reason,12,0xFFFFC66D,false));
-            latestReport="CYBER-SHIELD APK FILE REPORT\\nInspection failed: "+reason;
+            latestReport="CYBER-SHIELD APK FILE REPORT\nInspection failed: "+reason;
             saveHistory("APK inspection failed");
         }
         finally { if(temp!=null)temp.delete(); }
@@ -282,7 +282,7 @@ public class MainActivity extends Activity {
         if(c==null) {
             results.addView(text("No active network connection detected.",13,0xFFFFC66D,false));
             setStatus("Network check complete","Device appears offline.");
-            latestReport="CYBER-SHIELD NETWORK CHECK\\nConnection: Offline\\nNo active network was reported by Android.";
+            latestReport="CYBER-SHIELD NETWORK CHECK\nConnection: Offline\nNo active network was reported by Android.";
             saveHistory("Network check: offline");
             return;
         }
@@ -294,9 +294,9 @@ public class MainActivity extends Activity {
         results.addView(text("Internet capability: "+c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),12,MUTED,false));
         results.addView(text("Android does not expose Wi-Fi password/encryption details to ordinary apps on many versions. This check cannot certify the router or network as safe.",11,MUTED,false));
         setStatus("Network check complete",wifi?"Wi-Fi connection detected":cell?"Mobile data connection detected":"Network connection detected");
-        latestReport="CYBER-SHIELD NETWORK CHECK\\nConnection: "+(wifi?"Wi-Fi":cell?"Mobile data":vpn?"VPN":"Other network")
-            +"\\nVPN transport detected: "+vpn+"\\nInternet capability: "+c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-            +"\\nThis is a basic Android connection check, not a router or network security audit.";
+        latestReport="CYBER-SHIELD NETWORK CHECK\nConnection: "+(wifi?"Wi-Fi":cell?"Mobile data":vpn?"VPN":"Other network")
+            +"\nVPN transport detected: "+vpn+"\nInternet capability: "+c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            +"\nThis is a basic Android connection check, not a router or network security audit.";
         saveHistory("Network check: "+(wifi?"Wi-Fi":cell?"mobile data":"other")+(vpn?", VPN detected":""));
     }
 }
