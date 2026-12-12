@@ -72,6 +72,7 @@ public class MainActivity extends Activity {
         addButton("SCAN INSTALLED APPS",this::scanApps);
         addButton("SCAN AN APK FILE",this::pickApk);
         addButton("CHECK WI-FI / NETWORK",this::checkNetwork);
+        addButton("CHECK DEVICE SECURITY",this::checkDeviceSecurity);
         section("LINK & QR PROTECTION");
         addButton("CHECK A WEBSITE LINK",this::showUrlDialog);
         addButton("SCAN QR CODE",this::scanQr);
@@ -105,6 +106,30 @@ public class MainActivity extends Activity {
         }
         if(!any)results.addView(text("No scans yet.",12,MUTED,false));
     }
+
+    private void checkDeviceSecurity() {
+        results.removeAllViews();
+        android.app.KeyguardManager km=(android.app.KeyguardManager)getSystemService(KEYGUARD_SERVICE);
+        boolean lock=km!=null && km.isDeviceSecure();
+        String patch=android.os.Build.VERSION.SECURITY_PATCH;
+        results.addView(text("Android version: "+android.os.Build.VERSION.RELEASE+" (API "+android.os.Build.VERSION.SDK_INT+")",13,Color.WHITE,false));
+        results.addView(text("Security patch: "+(patch==null||patch.isEmpty()?"Not reported":patch),13,Color.WHITE,false));
+        results.addView(text("Secure screen lock: "+(lock?"Enabled":"Not detected"),13,lock?0xFF7DDBB0:0xFFFFC66D,false));
+        if(!lock) results.addView(text("Recommendation: enable a PIN, password or strong pattern in Android Settings.",12,0xFFFFC66D,false));
+        if(patch!=null && !patch.isEmpty()) {
+            try {
+                java.text.SimpleDateFormat f=new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US);
+                java.util.Date d=f.parse(patch);
+                long days=(System.currentTimeMillis()-d.getTime())/86400000L;
+                results.addView(text("Patch age: approximately "+Math.max(0,days)+" days",12,days>180?0xFFFFC66D:MUTED,false));
+                if(days>180) results.addView(text("Your device may need a system update. Check Android Settings → System update.",12,0xFFFFC66D,false));
+            } catch(Exception ignored) {}
+        }
+        results.addView(text("Basic device posture only. This does not verify boot integrity, root status, firmware authenticity or all device vulnerabilities.",11,MUTED,false));
+        setStatus("Device security check complete",lock?"Secure screen lock is enabled":"Secure screen lock was not detected");
+        saveHistory("Device posture check");
+    }
+
     private void scanApps() {
         status.setText("Scanning visible installed apps…"); results.removeAllViews();
         PackageManager pm=getPackageManager(); Intent q=new Intent(Intent.ACTION_MAIN,null); q.addCategory(Intent.CATEGORY_LAUNCHER);
