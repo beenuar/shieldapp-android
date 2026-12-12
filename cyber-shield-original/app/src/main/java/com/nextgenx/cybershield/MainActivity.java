@@ -28,6 +28,7 @@ public class MainActivity extends Activity {
     private TextView status, summary;
     private String latestReport = "CYBER-SHIELD security report";
     private static final int PICK_APK = 4102;
+    private static final int PICK_FILE = 4103;
     private final int BG=0xFF08101F, PANEL=0xFF14243B, BLUE=0xFF1769E0, MUTED=0xFF9FB0C8;
     private final Set<String> sensitive = new HashSet<>(Arrays.asList(
         "android.permission.READ_SMS","android.permission.RECEIVE_SMS","android.permission.SEND_SMS","android.permission.RECEIVE_MMS",
@@ -106,6 +107,14 @@ public class MainActivity extends Activity {
         chooseApk.setPadding(4,4,4,10);
         chooseApk.setOnClickListener(v->pickApk());
         root.addView(chooseApk);
+        TextView chooseFile=text("Choose any downloaded file for a safety check",12,0xFF6FA8FF,true);
+        chooseFile.setPadding(4,4,4,10);
+        chooseFile.setOnClickListener(v->pickAnyFile());
+        root.addView(chooseFile);
+        TextView share=text("Share latest security report",12,0xFF6FA8FF,true);
+        share.setPadding(4,4,4,10);
+        share.setOnClickListener(v->shareReport());
+        root.addView(share);
 
         section("LATEST SCAN REPORT");
         results=new LinearLayout(this); results.setOrientation(1); root.addView(results);
@@ -287,6 +296,7 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
         if(requestCode==PICK_APK && resultCode==RESULT_OK && data!=null && data.getData()!=null) inspectApk(data.getData());
+        if(requestCode==PICK_FILE && resultCode==RESULT_OK && data!=null && data.getData()!=null) inspectAnyFile(data.getData());
         if(requestCode==IntentIntegrator.REQUEST_CODE) {
             IntentResult result=IntentIntegrator.parseActivityResult(requestCode,resultCode,data);
             if(result!=null && result.getContents()!=null) {
@@ -294,6 +304,65 @@ public class MainActivity extends Activity {
             }
         }
     }
+    private void pickAnyFile() {
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.setType("*/*");
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        startActivityForResult(i,PICK_FILE);
+    }
+
+    private void inspectAnyFile(Uri uri) {
+        results.removeAllViews();
+        File temp=null;
+        try {
+            String displayName="Selected file";
+            try(android.database.Cursor cursor=getContentResolver().query(uri,null,null,null,null)) {
+                if(cursor!=null && cursor.moveToFirst()) {
+                    int ix=cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                    if(ix>=0) displayName=cursor.getString(ix);
+                }
+            }
+            temp=File.createTempFile("cyber-file-",".scan",getCacheDir());
+            long copied=0;
+            try(InputStream in=getContentResolver().openInputStream(uri); FileOutputStream out=new FileOutputStream(temp)) {
+                if(in==null) throw new IOException("File could not be opened");
+                byte[] buffer=new byte[8192]; int n;
+                while((n=in.read(buffer))>0) {
+                    copied+=n;
+                    if(copied>250L*1024L*1024L) throw new IOException("File exceeds the 250 MB inspection limit");
+                    out.write(buffer,0,n);
+                }
+            }
+            String hash=sha256(temp);
+            String lower=displayName.toLowerCase(Locale.US);
+            boolean doubleExtension=lower.matches(".*\\.(pdf|jpg|jpeg|png|txt|doc|docx)\\.(apk|exe|bat|cmd|scr|js|vbs|sh)$");
+            boolean executable=lower.endsWith(".apk")||lower.endsWith(".exe")||lower.endsWith(".dll")||lower.endsWith(".bat")||lower.endsWith(".cmd")||lower.endsWith(".scr")||lower.endsWith(".js")||lower.endsWith(".vbs")||lower.endsWith(".sh");
+            byte[] head=new byte[8]; int read=0;
+            try(InputStream in=new FileInputStream(temp)){read=in.read(head);}
+            String signature=read>=4 && head[0]=='P' && head[1]=='K' ? "ZIP archive" :
+                read>=4 && head[0]=='M' && head[1]=='Z' ? "Windows executable (MZ)" :
+                read>=4 && head[0]=='%' && head[1]=='P' && head[2]=='D' && head[3]=='F' ? "PDF document" :
+                read>=4 && head[0]==(byte)0x7F && head[1]=='E' && head[2]=='L' && head[3]=='F' ? "Linux/Android ELF executable" : "Unknown / unclassified";
+            results.addView(text("FILE: "+displayName,14,Color.WHITE,true));
+            results.addView(text("Size: "+copied+" bytes",12,MUTED,false));
+            results.addView(text("SHA-256: "+hash,11,0xFF7DDBB0,false));
+            results.addView(text("Detected header: "+signature,12,MUTED,false));
+            if(doubleExtension) results.addView(text("HIGH RISK PATTERN: double extension disguises an executable-type file.",13,0xFFFF8A8A,true));
+            else if(executable) results.addView(text("CAUTION: executable or script-like file. Only open it if you trust its source.",13,0xFFFFC66D,true));
+            else results.addView(text("No obvious executable filename extension detected. This does not establish that the file is safe.",12,MUTED,false));
+            results.addView(text("This check uses filename patterns, file header and hash only. It does not run a malware signature engine or inspect every file format.",11,MUTED,false));
+            latestReport="CYBER-SHIELD FILE CHECK REPORT\nName: "+displayName+"\nSize: "+copied+" bytes\nSHA-256: "+hash+"\nHeader: "+signature+"\nDouble extension pattern: "+doubleExtension+"\nExecutable-like filename: "+executable+"\nHeuristic only; not a malware verdict.";
+            setStatus("File check complete","Selected file was hashed and checked for basic suspicious patterns.");
+            saveHistory("File check: "+displayName+(doubleExtension?" — suspicious double extension":executable?" — executable-type file":""));
+        } catch(Exception e) {
+            String reason=e.getMessage()==null?"unknown file error":e.getMessage();
+            latestReport="CYBER-SHIELD FILE CHECK REPORT\nInspection failed: "+reason;
+            setStatus("File check failed",reason);
+            results.addView(text("Could not inspect file: "+reason,12,0xFFFFC66D,false));
+            saveHistory("File inspection failed");
+        } finally { if(temp!=null)temp.delete(); }
+    }
+
     private void inspectApk(Uri uri) {
         status.setText("Inspecting selected APK…");
         results.removeAllViews();
