@@ -102,6 +102,10 @@ public class MainActivity extends Activity {
         card("Device security","Checks Android version, security patch date and whether a secure screen lock is enabled.");
         card("Network status","Checks whether Wi-Fi, mobile data or VPN transport is active. It does not certify router safety.");
         card("Files and APKs","Android requires the owner to select files or folders for access. This build does not silently read every private file or inspect other apps' private storage.");
+        TextView chooseApk=text("Tap here to choose and inspect an APK file",12,0xFF6FA8FF,true);
+        chooseApk.setPadding(4,4,4,10);
+        chooseApk.setOnClickListener(v->pickApk());
+        root.addView(chooseApk);
 
         section("LATEST SCAN REPORT");
         results=new LinearLayout(this); results.setOrientation(1); root.addView(results);
