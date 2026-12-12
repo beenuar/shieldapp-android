@@ -97,7 +97,7 @@ public class InstalledAppReceiver extends BroadcastReceiver {
         android.app.Notification.Builder builder = Build.VERSION.SDK_INT >= 26
             ? new android.app.Notification.Builder(context, channelId)
             : new android.app.Notification.Builder(context);
-        builder.setSmallIcon(android.R.drawable.ic_dialog_info)
+        builder.setSmallIcon(R.drawable.ic_stat_shield)
             .setContentTitle("CYBER-SHIELD: new app installed")
             .setContentText(appLabel + " — review its permissions")
             .setStyle(new android.app.Notification.BigTextStyle().bigText(note))
