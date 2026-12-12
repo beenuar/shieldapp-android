@@ -13,6 +13,15 @@
         android:icon="@drawable/ic_launcher"
         android:usesCleartextTraffic="false"
         android:allowBackup="false">
+        <receiver
+            android:name=".InstalledAppReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.PACKAGE_ADDED" />
+                <data android:scheme="package" />
+            </intent-filter>
+        </receiver>
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
