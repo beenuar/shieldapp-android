@@ -1,29 +1,28 @@
-# CYBER-SHIELD Android security scope
+# CYBER-SHIELD Android security scope — v1.6.0
 
-## Implemented in version 1.5.0
-- Single primary **SCAM MY DEVICE** action.
-- Combined device check: launcher-visible app permission review, Android version, security patch, secure screen lock, and network/VPN transport status.
-- Local Scam History for recent scans and post-install app events.
-- Receiver for Android package-added events, recording selected permission review signals after an app is installed.
-- User-selected APK metadata inspection, requested permission summary, debug flag indicator, SHA-256 hash and signer certificate fingerprint where exposed by Android.
-- Offline URL and QR destination pattern checks.
-- Shareable text report and in-app privacy disclosure.
-- No payment/subscription SDK.
+## Implemented
+- One primary **SCAM MY DEVICE** action.
+- Android-visible app permission review, device security posture and network/VPN transport status.
+- Local Scam History with recent scan records and newly installed app events.
+- Post-install package-added receiver and optional notification alert.
+- User-selected APK static inspection (package metadata, requested permissions, debug flag, SHA-256, signer certificate fingerprint where available).
+- User-selected general file check (filename/double-extension heuristics, file signature/header, size, SHA-256).
+- Offline URL and QR destination checks.
+- Shareable report.
+- Optional user-consented DNS VPN using CleanBrowsing Family Filter resolver IPs. DNS lookups are routed to 185.228.168.168 and 185.228.169.168. User-visible ongoing VPN notification.
+- No payment/subscription.
 
 ## Not implemented / cannot be claimed
-- Verified full malware signature scanning or guaranteed malware detection.
-- Blocking/quarantining an app before it installs.
-- Continuous inspection of all files or other apps' private storage.
-- System-wide Chrome/other-browser adult-content blocking.
-- VPN-based DNS/content filtering or a maintained adult-domain blocklist.
-- Cloud threat-intelligence / URL reputation service.
-- Guaranteed phishing / malware detection.
-- Root, verified-boot, firmware integrity or full network encryption audit.
-- iOS app.
-- Production release signing, Play Store review, or physical-device QA.
+- Verified malware signature engine, cloud reputation API, automatic threat DB updates, quarantine, or guaranteed detection.
+- Pre-install APK interception or blocking. Package-added receiver is post-install.
+- Full access to every installed package or private app data.
+- Automatic inspection of every browser download or all storage.
+- Guaranteed adult-content blocking across all browsers. DoH/Secure DNS, other VPNs, direct IP and encrypted resolver paths can bypass DNS filters.
+- Page-level content inspection or automatic browser back-navigation.
+- Full network/router audit, iOS app or production release signing.
 
-## Android platform boundaries
-An ordinary Android app runs in an application sandbox. It cannot freely read other apps' private files or continuously inspect their internal data. Package visibility, background execution, VPN activation and browser filtering are constrained by Android and require appropriate user consent. A post-install package event can be logged, but it does not prevent installation. A global adult-content filter would require a separately implemented, user-enabled VPN service and a maintained domain policy; this release does not include it.
+## Privacy and consent
+The optional DNS VPN is off until the user taps Enable and approves Android's VPN consent dialog. When enabled, DNS queries go to CleanBrowsing Family Filter. The service does not proxy normal web traffic. User-selected files are processed locally; reports and history are stored locally. The VPN's external DNS provider processes requested domain lookups.
 
 ## Release gate
-Before public release: complete physical-device tests on supported Android versions; test QR camera permission flows, APK document-provider selection, app-settings deep links and package-install event handling; run Android lint and security review; add a production signing key held by the publisher; prepare store listing, support contact and hosted privacy notice. Do not distribute a debug-signed build as a production release.
+Run CI unit tests, emulator smoke tests and physical-device checks for install notifications, document picker/APK parsing, VPN consent, DNS packet forwarding, app restart and VPN disable. Test DoH bypass and network switching. Obtain production signing credentials through a secure process, never chat passwords. Review Google Play VPN and foreground-service policy before publishing.
