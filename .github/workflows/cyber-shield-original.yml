@@ -14,11 +14,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Accept Android SDK licences
-        run: yes | sdkmanager --licenses || true
+      - name: Install Android 36 SDK
+        run: |
+          yes | sdkmanager --licenses || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.11.1'
       - name: Build debug APK
         working-directory: cyber-shield-original
         run: gradle assembleDebug
