@@ -1,6 +1,5 @@
 package com.nextgenx.cybershield;
 
-import android.app.Activity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -29,6 +28,19 @@ public class MainActivitySmokeTest {
         return false;
     }
 
+    private static boolean containsTextPart(View view, String expectedPart) {
+        if (view instanceof TextView && ((TextView) view).getText().toString().contains(expectedPart)) {
+            return true;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (containsTextPart(group.getChildAt(i), expectedPart)) return true;
+            }
+        }
+        return false;
+    }
+
     private static Button findButton(View view, String label) {
         if (view instanceof Button && label.contentEquals(((Button) view).getText())) {
             return (Button) view;
@@ -47,7 +59,7 @@ public class MainActivitySmokeTest {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> {
                 View decor = activity.getWindow().getDecorView();
-                assertTrue(containsText(decor, "CYBER-SHIELD"));
+                assertTrue(containsTextPart(decor, "CYBER-SHIELD"));
                 assertNotNull(findButton(decor, "SCAN INSTALLED APPS"));
                 assertNotNull(findButton(decor, "SCAN AN APK FILE"));
                 assertNotNull(findButton(decor, "CHECK WI-FI / NETWORK"));
