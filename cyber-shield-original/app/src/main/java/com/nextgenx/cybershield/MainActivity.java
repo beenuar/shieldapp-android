@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG);
+        if(android.os.Build.VERSION.SDK_INT>=30) getWindow().setDecorFitsSystemWindows(false);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         // Stop any VPN filter left running by an older app version; the new setup uses Private DNS.
         try { stopService(new Intent(this,AdultFilterVpnService.class)); } catch(Exception ignored) {}
@@ -257,6 +258,14 @@ public class MainActivity extends Activity {
         gap(14);
         card("Privacy & scan limits","Checks run on this phone. Android restricts access to other apps’ private data and protected system areas. No scan can guarantee 100% malware detection.");
         setContentView(shell);
+        if(android.os.Build.VERSION.SDK_INT>=30) {
+            page.setOnApplyWindowInsetsListener((view,insets) -> {
+                android.graphics.Insets bars=insets.getInsets(android.view.WindowInsets.Type.systemBars());
+                root.setPadding(dp(18),dp(22)+bars.top,dp(18),dp(28)+bars.bottom);
+                return insets;
+            });
+            page.requestApplyInsets();
+        }
     }
 
     private static final String FAMILY_DNS_HOST = "family-filter-dns.cleanbrowsing.org";
