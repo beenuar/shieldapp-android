@@ -531,11 +531,36 @@ public class MainActivity extends Activity {
             .setPositiveButton("OK",null).show();
     }
 
-    private File createPdfReport() {
-        if(latestReport==null || latestReport.trim().isEmpty() || latestReport.equals("CYBER-SHIELD security report")) {
-            Toast.makeText(this,"Run a device scan before creating a report.",Toast.LENGTH_LONG).show();
-            return null;
+    private String buildLiveSecurityReport() {
+        StringBuilder report=new StringBuilder();
+        report.append("CYBER-SHIELD LIVE SECURITY REPORT\n");
+        report.append("Generated: ").append(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.US).format(new java.util.Date())).append("\n");
+        report.append("App version: 2.0.0\n");
+        report.append("Live protection: ").append(getSharedPreferences("live_protection",0).getBoolean("enabled",true)?"enabled":"paused").append("\n");
+        report.append("Latest network state: ").append(getSharedPreferences("live_protection",0).getString("network_state","not yet observed")).append("\n\n");
+        report.append("RECENT AUTOMATIC ACTIVITY\n");
+        String[] rows=getSharedPreferences("scan_history",0).getString("items","").split("\n");
+        int added=0;
+        for(String row:rows) {
+            if(row.trim().isEmpty() || added>=30) continue;
+            String[] parts=row.split("\\|",2);
+            if(parts.length==2) {
+                String when=parts[0];
+                try {
+                    long time=Long.parseLong(parts[0]);
+                    when=new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.US).format(new java.util.Date(time));
+                } catch(Exception ignored) {}
+                report.append(when).append(" — ").append(parts[1]).append("\n");
+                added++;
+            }
         }
+        if(added==0) report.append("No automatic activity has been recorded yet.\n");
+        report.append("\nCoverage: Android-visible package permission metadata, supported app-install events, network/captive-portal signals and supported link decisions. This report is not proof that every file, image, app or website is safe.");
+        return report.toString();
+    }
+
+    private File createPdfReport() {
+        latestReport=buildLiveSecurityReport();
         File reportDir=new File(getCacheDir(),"reports");
         if(!reportDir.exists() && !reportDir.mkdirs()) {
             Toast.makeText(this,"Could not create report folder.",Toast.LENGTH_LONG).show();
