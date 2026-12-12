@@ -56,10 +56,11 @@ public class MainActivity extends Activity {
         try { stopService(new Intent(this,AdultFilterVpnService.class)); } catch(Exception ignored) {}
         getSharedPreferences("adult_filter",0).edit().putBoolean("enabled",false).apply();
         buildHome();
+        boolean incomingLink=Intent.ACTION_VIEW.equals(getIntent().getAction());
         if(getSharedPreferences("live_protection",0).getBoolean("enabled",true)) {
             if(android.os.Build.VERSION.SDK_INT>=33 &&
                 checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},7302);
+                if(!incomingLink) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},7302);
             } else startLiveProtectionService();
         }
         handleIncomingWebLink(getIntent());
