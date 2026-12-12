@@ -24,6 +24,7 @@ import com.google.zxing.integration.android.IntentResult;
 
 public class MainActivity extends Activity {
     private LinearLayout root, results, history;
+    private ScrollView page;
     private TextView status, summary;
     private String latestReport = "CYBER-SHIELD security report";
     private static final int PICK_APK = 4102;
@@ -66,8 +67,8 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.bottomMargin=8; root.addView(c,lp);
     }
     private void buildHome() {
-        ScrollView scroll=new ScrollView(this); root=new LinearLayout(this); root.setOrientation(1);
-        root.setPadding(20,22,20,28); root.setBackgroundColor(BG); scroll.addView(root); setContentView(scroll);
+        page=new ScrollView(this); root=new LinearLayout(this); root.setOrientation(1);
+        root.setPadding(20,22,20,28); root.setBackgroundColor(BG); page.addView(root); setContentView(page);
         root.addView(text("◈  CYBER-SHIELD",24,Color.WHITE,true));
         root.addView(text("Simple security. Clear control.",13,MUTED,false)); gap(18);
         LinearLayout hero=new LinearLayout(this); hero.setOrientation(1); hero.setPadding(18,17,18,17); hero.setBackground(bg(PANEL,20));
@@ -108,6 +109,7 @@ public class MainActivity extends Activity {
         String[] lines=(now+"\n"+old).split("\n");
         StringBuilder b=new StringBuilder(); for(int i=0;i<Math.min(8,lines.length);i++) if(!lines[i].trim().isEmpty()) b.append(lines[i]).append("\n");
         p.edit().putString("items",b.toString()).apply(); showHistory();
+        if(page!=null && results!=null) results.post(() -> page.smoothScrollTo(0,results.getTop()));
     }
     private void showHistory() {
         if(history==null)return; history.removeAllViews();
