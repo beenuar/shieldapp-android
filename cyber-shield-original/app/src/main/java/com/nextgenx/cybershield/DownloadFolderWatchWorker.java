@@ -90,11 +90,10 @@ public class DownloadFolderWatchWorker extends Worker {
                 String key=hash.toString();
                 if(!seen.add(key)) continue;
                 boolean disguised=FileSafetyAnalyzer.hasDisguisedExecutableExtension(name);
-                boolean executable=FileSafetyAnalyzer.looksExecutableByName(name);
                 String headerType=FileSafetyAnalyzer.classifyHeader(header,headerSize);
-                boolean executableHeader=headerType.contains("executable");
-                if(disguised || executable || executableHeader) {
-                    alerts.add(name+" — "+(disguised?"double extension":executableHeader?headerType:"executable-type filename"));
+                boolean unusualHeader=!"ZIP archive".equals(headerType);
+                if(disguised || unusualHeader) {
+                    alerts.add(name+" — "+(disguised?"double extension disguises APK":"unusual APK file header: "+headerType));
                 }
             } catch(Exception ignored) {}
         }
