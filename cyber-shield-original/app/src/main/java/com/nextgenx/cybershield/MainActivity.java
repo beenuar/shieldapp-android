@@ -251,22 +251,7 @@ public class MainActivity extends Activity {
     }
     private void showUrlResult(String raw,String source) {
         String u=raw==null?"":raw.trim(); results.removeAllViews();
-        List<String> warnings=new ArrayList<>();
-        try {
-            URI parsed=new URI(u.contains("://")?u:"https://"+u);
-            String scheme=parsed.getScheme(), host=parsed.getHost();
-            if(host==null || host.trim().isEmpty())warnings.add("Invalid or unreadable web address");
-            else {
-                String h=host.toLowerCase(Locale.US);
-                if(!"https".equalsIgnoreCase(scheme))warnings.add("Not using HTTPS");
-                if(h.matches("[0-9.]+") || h.contains(":"))warnings.add("Uses a raw IP address instead of a normal domain");
-                if(h.startsWith("xn--")||h.contains(".xn--"))warnings.add("Internationalized domain: check for look-alike characters");
-                if(h.split("\\.").length>5)warnings.add("Unusually deep subdomain");
-                if(h.contains("secure-login")||h.contains("verify-account")||h.contains("wallet-connect")||h.contains("free-gift")||h.contains("password-reset"))warnings.add("Contains wording often used in phishing lures");
-                if(u.contains("@"))warnings.add("Contains @ symbol; verify the actual destination carefully");
-                if(h.length()>50)warnings.add("Unusually long domain name");
-            }
-        } catch(Exception e) { warnings.add("URL format could not be parsed"); }
+        List<String> warnings=UrlSafetyAnalyzer.analyze(u);
         results.addView(text(source+": "+u,12,Color.WHITE,true));
         if(warnings.isEmpty())results.addView(text("No basic warning pattern detected. This does NOT mean the website is safe.",13,0xFFFFC66D,false));
         else for(String w:warnings)results.addView(text("⚠ "+w,12,0xFFFFC66D,false));
