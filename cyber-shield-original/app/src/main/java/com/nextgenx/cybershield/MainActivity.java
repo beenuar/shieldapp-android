@@ -383,8 +383,8 @@ public class MainActivity extends Activity {
             }
             String hash=sha256(temp);
             String lower=displayName.toLowerCase(Locale.US);
-            boolean doubleExtension=lower.matches(".*\\.(pdf|jpg|jpeg|png|txt|doc|docx)\\.(apk|exe|bat|cmd|scr|js|vbs|sh)$");
-            boolean executable=lower.endsWith(".apk")||lower.endsWith(".exe")||lower.endsWith(".dll")||lower.endsWith(".bat")||lower.endsWith(".cmd")||lower.endsWith(".scr")||lower.endsWith(".js")||lower.endsWith(".vbs")||lower.endsWith(".sh");
+            boolean doubleExtension=FileSafetyAnalyzer.hasDisguisedExecutableExtension(lower);
+            boolean executable=FileSafetyAnalyzer.looksExecutableByName(lower);
             byte[] head=new byte[8]; int read=0;
             try(InputStream in=new FileInputStream(temp)){read=in.read(head);}
             String signature=FileSafetyAnalyzer.classifyHeader(head,read);
