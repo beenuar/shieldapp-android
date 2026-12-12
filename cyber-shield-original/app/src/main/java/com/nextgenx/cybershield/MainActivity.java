@@ -56,7 +56,80 @@ public class MainActivity extends Activity {
         try { stopService(new Intent(this,AdultFilterVpnService.class)); } catch(Exception ignored) {}
         getSharedPreferences("adult_filter",0).edit().putBoolean("enabled",false).apply();
         buildHome();
+        handleIncomingWebLink(getIntent());
     }
+
+    private void handleIncomingWebLink(Intent intent) {
+        if(intent==null || !Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData()==null) return;
+        Uri uri=intent.getData();
+        String scheme=uri.getScheme()==null?"":uri.getScheme().toLowerCase(Locale.ROOT);
+        if(!"https".equals(scheme) && !"http".equals(scheme)) {
+            new android.app.AlertDialog.Builder(this).setTitle("Unsupported link")
+                .setMessage("CYBER-SHIELD only reviews ordinary HTTP and HTTPS web links. This link was not opened.")
+                .setPositiveButton("OK",null).show();
+            return;
+        }
+        String raw=uri.toString();
+        List<String> warnings=UrlSafetyAnalyzer.analyze(raw);
+        boolean risky=!warnings.isEmpty();
+        StringBuilder message=new StringBuilder();
+        message.append("Destination:\\n").append(raw).append("\\n\\n");
+        if(risky) {
+            message.append("RISK SIGNALS DETECTED\\n");
+            for(String warning:warnings) message.append("• ").append(warning).append("\\n");
+            message.append("\\nDo not continue if you did not expect this link. CYBER-SHIELD has no live reputation feed in this build.");
+        } else {
+            message.append("No basic warning pattern was detected. This is NOT proof that the site is safe. No live reputation check is available in this build.");
+        }
+        new android.app.AlertDialog.Builder(this)
+            .setTitle(risky?"⚠ Link risk warning":"Review link before opening")
+            .setMessage(message.toString())
+            .setNegativeButton("Cancel / Stay safe",(d,w)->{
+                saveHistory("Blocked by user at link approval: "+uri.getHost());
+            })
+            .setPositiveButton(risky?"Open anyway":"Continue to browser",(d,w)->{
+                saveHistory("User approved external link: "+uri.getHost()+" • warnings: "+warnings.size());
+                openApprovedLink(uri);
+            }).setOnCancelListener(d->saveHistory("Link approval dismissed: "+uri.getHost()))
+            .show();
+    }
+
+    private void openApprovedLink(Uri uri) {
+        try {
+            Intent browser=new Intent(Intent.ACTION_VIEW,uri);
+            browser.addCategory(Intent.CATEGORY_BROWSABLE);
+            browser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if(android.os.Build.VERSION.SDK_INT>=24) {
+                browser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS,new android.content.ComponentName[]{new android.content.ComponentName(this,MainActivity.class)});
+            }
+            startActivity(Intent.createChooser(browser,"Choose browser to open approved link"));
+        } catch(Exception e) {
+            Toast.makeText(this,"No compatible browser was found. The link was not opened.",Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void requestDefaultLinkProtection() {
+        if(android.os.Build.VERSION.SDK_INT>=29) {
+            android.app.role.RoleManager roles=(android.app.role.RoleManager)getSystemService(ROLE_SERVICE);
+            if(roles!=null && roles.isRoleAvailable(android.app.role.RoleManager.ROLE_BROWSER)) {
+                if(roles.isRoleHeld(android.app.role.RoleManager.ROLE_BROWSER)) {
+                    new android.app.AlertDialog.Builder(this).setTitle("Link protection is active")
+                        .setMessage("CYBER-SHIELD is already selected as the default browser link handler. Supported external HTTP/HTTPS links will be reviewed before you choose a browser.")
+                        .setPositiveButton("OK",null).show();
+                } else startActivityForResult(roles.createRequestRoleIntent(android.app.role.RoleManager.ROLE_BROWSER),7301);
+                return;
+            }
+        }
+        try { startActivity(new Intent("android.settings.MANAGE_DEFAULT_APPS_SETTINGS")); }
+        catch(Exception e) { startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName()))); }
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIncomingWebLink(intent);
+    }
+
     private void showInstallWatcherInfo() {
         if(android.os.Build.VERSION.SDK_INT>=33 &&
             checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=PackageManager.PERMISSION_GRANTED) {
@@ -226,6 +299,8 @@ public class MainActivity extends Activity {
         addButton("⬇  Check an APK file",this::pickApk);
         addButton("↗  Check a website link",this::showUrlDialog);
         addButton("🔔  New app install alerts",()->showInstallWatcherInfo());
+        addButton("🛡  Protect links opened by other apps",this::requestDefaultLinkProtection);
+        root.addView(text("Set CYBER-SHIELD as the default link handler in Android. Supported QR scanners that send web links to Android will be checked before opening.",11,MUTED,false));
         addButton(getSharedPreferences("permission_watch",0).getBoolean("enabled",false)
             ? "✓  Permission change alerts: ON" : "＋  Turn on permission change alerts",this::togglePermissionMonitor);
 
