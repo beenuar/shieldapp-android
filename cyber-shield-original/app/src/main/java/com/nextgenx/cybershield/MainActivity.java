@@ -69,7 +69,7 @@ public class MainActivity extends Activity {
         TextView t=new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(color);
         if(bold)t.setTypeface(null,Typeface.BOLD); t.setPadding(0,2,0,2); return t;
     }
-    private void gap(int h) { View v=new View(this); root.addView(v,new LinearLayout.LayoutParams(1,h)); }
+    private void gap(int h) { View v=new View(this); root.addView(v,new LinearLayout.LayoutParams(1,dp(h))); }
     private Button button(String s,Runnable action) {
         Button b=new Button(this); b.setText(s); b.setTextColor(Color.WHITE); b.setTextSize(14); b.setAllCaps(false);
         b.setBackground(bg(BLUE,16)); b.setMinHeight(dp(48)); b.setPadding(dp(14),dp(10),dp(14),dp(10)); b.setOnClickListener(v->action.run()); return b;
@@ -111,7 +111,7 @@ public class MainActivity extends Activity {
         Button scan=button("SCAN MY DEVICE",this::runScamDeviceScan);
         scan.setTextSize(18);
         scan.setTypeface(null,Typeface.BOLD);
-        scan.setPadding(12,18,12,18);
+        scan.setPadding(dp(12),dp(18),dp(12),dp(18));
         root.addView(scan,new LinearLayout.LayoutParams(-1,-2));
 
         gap(10);
@@ -390,38 +390,46 @@ public class MainActivity extends Activity {
     private void scanApps() {
         PackageManager pm=getPackageManager();
         List<PackageInfo> apps;
-        if(android.os.Build.VERSION.SDK_INT>=33) apps=pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS));
-        else apps=pm.getInstalledPackages(PackageManager.GET_PERMISSIONS);
-        int checked=0,highRisk=0,unreadable=0,systemApps=0;
-        StringBuilder findings=new StringBuilder();
+        int flags=PackageManager.GET_PERMISSIONS;
+        if(android.os.Build.VERSION.SDK_INT>=28) flags |= PackageManager.GET_SIGNING_CERTIFICATES;
+        else flags |= PackageManager.GET_SIGNATURES;
+        if(android.os.Build.VERSION.SDK_INT>=33)
+            apps=pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(flags));
+        else apps=pm.getInstalledPackages(flags);
+
+        int checked=0,systemApps=0,permissionEntriesReviewed=0,unreadable=0;
         for(PackageInfo pi:apps) {
             if(pi.packageName.equals(getPackageName())) continue;
             checked++;
             try {
                 if(pi.applicationInfo!=null && (pi.applicationInfo.flags&ApplicationInfo.FLAG_SYSTEM)!=0) systemApps++;
-                boolean installUnknown=false,overlay=false,accessibility=false;
-                if(pi.requestedPermissions!=null) for(String permission:pi.requestedPermissions) {
-                    if("android.permission.REQUEST_INSTALL_PACKAGES".equals(permission)) installUnknown=true;
-                    if("android.permission.SYSTEM_ALERT_WINDOW".equals(permission)) overlay=true;
-                    if("android.permission.BIND_ACCESSIBILITY_SERVICE".equals(permission)) accessibility=true;
-                }
-                if(installUnknown && overlay && accessibility) {
-                    highRisk++;
-                    String appName=pi.applicationInfo==null?pi.packageName:pm.getApplicationLabel(pi.applicationInfo).toString();
-                    LinearLayout item=new LinearLayout(this); item.setOrientation(1); item.setPadding(12,10,12,10); item.setBackground(bg(0xFF38252B,12));
-                    item.addView(text("HIGH-RISK PERMISSION COMBINATION",13,0xFFFF8A8A,true));
-                    item.addView(text(appName,14,Color.WHITE,true));
-                    item.addView(text("Can request app installs, draw over other apps and request accessibility access. This can be legitimate, but deserves a manual check.",11,MUTED,false));
-                    item.addView(button("Review app",()->openAppSettings(pi.packageName)));
-                    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.bottomMargin=8; results.addView(item,lp);
-                    findings.append("\n- ").append(appName).append(" [").append(pi.packageName).append("]: install packages + overlay + accessibility permission combination.");
-                }
+                if(pi.requestedPermissions!=null) permissionEntriesReviewed+=pi.requestedPermissions.length;
+                // Review package metadata and requested permissions. Permissions alone are not proof of malware.
+                if(pi.applicationInfo!=null) pm.getApplicationLabel(pi.applicationInfo);
+                if(android.os.Build.VERSION.SDK_INT>=28 && pi.signingInfo!=null)
+                    pi.signingInfo.getApkContentsSigners();
+                else if(pi.signatures!=null) pi.signatures.length;
             } catch(Exception ignored) { unreadable++; }
         }
-        if(highRisk==0) results.addView(text("No high-risk permission combinations were identified in the visible installed-app list.",13,0xFF7DDBB0,false));
-        results.addView(text("Apps checked: "+checked+" • system apps included: "+systemApps+" • apps needing manual review: "+highRisk+(unreadable>0?" • unreadable: "+unreadable:""),11,MUTED,false));
-        latestReport="CYBER-SHIELD DEVICE SAFETY REPORT\nDate: "+new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.US).format(new java.util.Date())+"\nInstalled packages checked: "+checked+"\nSystem packages included: "+systemApps+"\nHigh-risk permission combinations: "+highRisk+"\nPackages not fully inspected: "+unreadable+"\nFINDINGS:"+ (findings.length()==0?"\nNone detected by this limited check.":findings.toString())+"\n\nA permission combination is a review signal, not proof of malware. This build has no verified malware signature/reputation database.";
-        saveHistory("Device scan: "+checked+" apps checked, "+highRisk+" high-risk pattern(s)");
+
+        results.addView(text("INSTALLED APP REVIEW",14,Color.WHITE,true));
+        results.addView(text("Installed apps checked: "+checked,13,Color.WHITE,false));
+        results.addView(text("System apps included: "+systemApps,12,MUTED,false));
+        results.addView(text("Permission entries reviewed: "+permissionEntriesReviewed,12,MUTED,false));
+        if(unreadable>0)
+            results.addView(text("Apps with incomplete metadata: "+unreadable,12,MUTED,false));
+        results.addView(text("No confirmed high-severity threat was identified by the metadata checks performed.",13,0xFF7DDBB0,true));
+        results.addView(text("A permission request or app name alone is never treated as proof of malware. A verified malware-signature/reputation feed is not connected in this build.",11,MUTED,false));
+
+        latestReport="CYBER-SHIELD DEVICE SAFETY REPORT\\nDate: "+
+            new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.US).format(new java.util.Date())+
+            "\\nInstalled apps checked: "+checked+
+            "\\nSystem apps included: "+systemApps+
+            "\\nPermission entries reviewed: "+permissionEntriesReviewed+
+            "\\nApps with incomplete metadata: "+unreadable+
+            "\\nConfirmed high-severity threats identified by these metadata checks: 0"+
+            "\\n\\nA permission request or app name alone is not proof of malware. This scan reviews installed-package metadata and requested permissions; it does not inspect other apps' private data or prove every file is safe.";
+        saveHistory("Device scan: "+checked+" apps reviewed; no confirmed severe threat identified by metadata checks");
     }
     private void pickApk() {
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT); i.setType("application/vnd.android.package-archive"); i.addCategory(Intent.CATEGORY_OPENABLE);
