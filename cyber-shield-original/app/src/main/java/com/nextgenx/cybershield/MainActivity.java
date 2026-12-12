@@ -125,7 +125,13 @@ public class MainActivity extends Activity {
         section("SCAM HISTORY");
         history=new LinearLayout(this); history.setOrientation(1); root.addView(history); showHistory();
         gap(12);
-        card("Adult-content protection","Blocking every adult page inside Chrome and other browsers requires an explicitly enabled filtering VPN and a maintained domain-block list. This build does not yet provide system-wide adult-content blocking; it will not pretend that pages are blocked.");
+        section("ADULT CONTENT PROTECTION");
+        TextView filterInfo=text("Optional system DNS filter. When enabled, Android asks for VPN permission and DNS requests are sent to CleanBrowsing Family Filter, which blocks many adult and malicious domains. This is not perfect: browser Secure DNS/DoH, another VPN, direct-IP access or unsupported DNS traffic can bypass it. DNS lookups are processed by the filtering provider.",12,MUTED,false);
+        root.addView(filterInfo);
+        TextView filterToggle=text(getSharedPreferences("adult_filter",0).getBoolean("enabled",false)?"●  TURN OFF ADULT CONTENT FILTER":"○  ENABLE ADULT CONTENT FILTER",13,0xFF7DDBB0,true);
+        filterToggle.setPadding(4,12,4,12);
+        filterToggle.setOnClickListener(v->toggleAdultFilter());
+        root.addView(filterToggle);
         root.addView(text("Local checks • No payment • No silent file upload",11,0xFF71849E,false));
 
         Button scan=button("SCAM MY DEVICE",this::runScamDeviceScan);
@@ -133,6 +139,36 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams scanLp=new LinearLayout.LayoutParams(-1,-2);
         scanLp.setMargins(18,10,18,18); shell.addView(scan,scanLp);
         setContentView(shell);
+    }
+
+    private void toggleAdultFilter() {
+        android.content.SharedPreferences prefs=getSharedPreferences("adult_filter",0);
+        boolean enabled=prefs.getBoolean("enabled",false);
+        if(enabled) {
+            Intent stop=new Intent(this,AdultFilterVpnService.class);
+            stop.setAction(AdultFilterVpnService.ACTION_STOP);
+            if(android.os.Build.VERSION.SDK_INT>=26) startForegroundService(stop); else startService(stop);
+            prefs.edit().putBoolean("enabled",false).apply();
+            Toast.makeText(this,"Adult-content DNS filter turned off.",Toast.LENGTH_SHORT).show();
+            buildHome();
+            return;
+        }
+        Intent consent=android.net.VpnService.prepare(this);
+        if(consent!=null) startActivityForResult(consent,7202);
+        else startAdultFilterService();
+    }
+
+    private void startAdultFilterService() {
+        try {
+            Intent start=new Intent(this,AdultFilterVpnService.class);
+            start.setAction(AdultFilterVpnService.ACTION_START);
+            if(android.os.Build.VERSION.SDK_INT>=26) startForegroundService(start); else startService(start);
+            getSharedPreferences("adult_filter",0).edit().putBoolean("enabled",true).apply();
+            Toast.makeText(this,"Adult-content DNS filter enabled.",Toast.LENGTH_LONG).show();
+            buildHome();
+        } catch(Exception e) {
+            Toast.makeText(this,"Could not start content filter: "+e.getMessage(),Toast.LENGTH_LONG).show();
+        }
     }
 
     private void runScamDeviceScan() {
@@ -239,7 +275,7 @@ public class MainActivity extends Activity {
     private void showPrivacyPolicy() {
         new android.app.AlertDialog.Builder(this)
             .setTitle("Privacy & data")
-            .setMessage("CYBER-SHIELD processes the checks in this build on your device. It does not upload scan results, APK files, QR contents, links, contacts, messages or location to a server. No account or payment is used. Camera access is used only when you choose QR scanning. You can stop a scan by leaving the screen.\n\nImportant: this build has no cloud malware reputation service, no automatic threat database updates and no real-time protection. Permission and link checks are heuristic indicators, not proof that something is malicious or safe.\n\nFor questions, use the contact details on the official app listing once published.")
+            .setMessage("CYBER-SHIELD processes the checks in this build on your device. It does not upload scan results, APK files, QR contents, links, contacts, messages or location to a server. No account or payment is used. Camera access is used only when you choose QR scanning. You can stop a scan by leaving the screen.\n\nImportant: the app does not contain a verified malware signature engine and does not guarantee malware detection. The optional adult-content VPN sends DNS lookups to CleanBrowsing Family Filter (185.228.168.168 / 185.228.169.168); the provider processes those domain lookups to apply filtering. Browser encrypted DNS/DoH, other VPNs and direct-IP access may bypass DNS filtering. Disable the filter at any time in the app.\n\nFor questions, use the contact details on the official app listing once published.")
             .setPositiveButton("OK",null).show();
     }
 
@@ -298,6 +334,11 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==7202) {
+            if(resultCode==RESULT_OK) startAdultFilterService();
+            else Toast.makeText(this,"Adult-content filter permission was not granted.",Toast.LENGTH_LONG).show();
+            return;
+        }
         if(requestCode==PICK_APK && resultCode==RESULT_OK && data!=null && data.getData()!=null) inspectApk(data.getData());
         if(requestCode==PICK_FILE && resultCode==RESULT_OK && data!=null && data.getData()!=null) inspectAnyFile(data.getData());
         if(requestCode==IntentIntegrator.REQUEST_CODE) {
