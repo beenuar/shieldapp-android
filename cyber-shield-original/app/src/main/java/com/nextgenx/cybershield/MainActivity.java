@@ -291,15 +291,21 @@ public class MainActivity extends Activity {
     }
 
     private void scanApps() {
-        status.setText("Scanning installed apps with launcher icons…"); results.removeAllViews();
-        PackageManager pm=getPackageManager(); Intent q=new Intent(Intent.ACTION_MAIN,null); q.addCategory(Intent.CATEGORY_LAUNCHER);
-        List<ResolveInfo> apps=pm.queryIntentActivities(q,0); Set<String> seen=new HashSet<>();
+        status.setText("Scanning installed apps…"); results.removeAllViews();
+        PackageManager pm=getPackageManager();
+        List<PackageInfo> apps;
+        if(android.os.Build.VERSION.SDK_INT>=33) {
+            apps=pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS));
+        } else {
+            apps=pm.getInstalledPackages(PackageManager.GET_PERMISSIONS);
+        }
         StringBuilder findings=new StringBuilder();
-        int checked=0, flagged=0, unreadable=0;
-        for(ResolveInfo ri:apps) {
-            String pkg=ri.activityInfo.packageName; if(!seen.add(pkg)||pkg.equals(getPackageName()))continue; checked++;
+        int checked=0, flagged=0, unreadable=0, systemApps=0;
+        for(PackageInfo pi:apps) {
+            if(pi.packageName.equals(getPackageName())) continue;
+            checked++;
             try {
-                PackageInfo pi=pm.getPackageInfo(pkg,PackageManager.GET_PERMISSIONS);
+                if(pi.applicationInfo!=null && (pi.applicationInfo.flags&ApplicationInfo.FLAG_SYSTEM)!=0) systemApps++;
                 List<String> found=new ArrayList<>();
                 List<String> granted=new ArrayList<>();
                 if(pi.requestedPermissions!=null) for(int ix=0;ix<pi.requestedPermissions.length;ix++) {
@@ -313,24 +319,24 @@ public class MainActivity extends Activity {
                 }
                 if(!found.isEmpty()) {
                     flagged++;
-                    CharSequence appName=ri.loadLabel(pm);
+                    String appName=pi.applicationInfo==null?pi.packageName:pm.getApplicationLabel(pi.applicationInfo).toString();
                     LinearLayout item=new LinearLayout(this); item.setOrientation(1); item.setPadding(11,9,11,9); item.setBackground(bg(0xFF2A2630,12));
                     item.addView(text("⚠ "+appName,13,0xFFFFC66D,true));
                     item.addView(text("Sensitive requested: "+joinStrings(found,", "),11,MUTED,false));
                     item.addView(text("Currently granted: "+(granted.isEmpty()?"None reported":joinStrings(granted,", ")),11,granted.isEmpty()?0xFF7DDBB0:0xFFFFC66D,false));
-                    item.addView(button("Review app permissions",()->openAppSettings(pkg)));
+                    item.addView(button("Review app permissions",()->openAppSettings(pi.packageName)));
                     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.bottomMargin=7; results.addView(item,lp);
-                    findings.append("\n- ").append(appName).append(" [").append(pkg).append("]\n  Requested: ").append(joinStrings(found,", ")).append("\n  Granted: ").append(granted.isEmpty()?"None reported":joinStrings(granted,", "));
+                    findings.append("\n- ").append(appName).append(" [").append(pi.packageName).append("]\n  Requested: ").append(joinStrings(found,", ")).append("\n  Granted: ").append(granted.isEmpty()?"None reported":joinStrings(granted,", "));
                 }
             } catch(Exception ignored) { unreadable++; }
         }
-        if(flagged==0)results.addView(text("No selected sensitive permissions found in the launcher-visible app list.",12,0xFF7DDBB0,false));
-        if(unreadable>0)results.addView(text("Could not inspect "+unreadable+" app(s); Android package visibility or package state may restrict details.",11,0xFFFFC66D,false));
-        results.addView(text("A permission request is not proof of malware. Check whether the app's purpose justifies it.",11,MUTED,false));
-        setStatus("App permission scan complete",checked+" launcher-visible apps checked • "+flagged+" need permission review");
-        latestReport="CYBER-SHIELD APP PERMISSION REPORT\nLauncher-visible apps checked: "+checked+"\nApps with selected sensitive permission requests: "+flagged+"\nApps not inspected: "+unreadable+
-            "\nFINDINGS:"+findings+"\n\nAndroid package visibility limits this list; it is not a complete inventory. A permission request is not proof of malware.";
-        saveHistory("Installed app permission scan: "+checked+" apps, "+flagged+" flagged for review");
+        if(flagged==0)results.addView(text("No selected sensitive permission requests found.",12,0xFF7DDBB0,false));
+        if(unreadable>0)results.addView(text("Could not inspect "+unreadable+" app(s).",11,0xFFFFC66D,false));
+        results.addView(text("Reviewed all packages Android made visible to this security app. System apps included: "+systemApps+". A permission request is not proof of malware.",11,MUTED,false));
+        setStatus("App permission scan complete",checked+" installed packages checked • "+flagged+" need permission review");
+        latestReport="CYBER-SHIELD APP PERMISSION REPORT\nInstalled packages checked: "+checked+"\nSystem packages included: "+systemApps+"\nApps with selected sensitive permission requests: "+flagged+"\nApps not inspected: "+unreadable+
+            "\nFINDINGS:"+findings+"\n\nPackage visibility depends on Android and declared QUERY_ALL_PACKAGES permission. A permission request is not proof of malware.";
+        saveHistory("Installed app permission scan: "+checked+" packages, "+flagged+" flagged for review");
     }
     private void pickApk() {
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT); i.setType("application/vnd.android.package-archive"); i.addCategory(Intent.CATEGORY_OPENABLE);
