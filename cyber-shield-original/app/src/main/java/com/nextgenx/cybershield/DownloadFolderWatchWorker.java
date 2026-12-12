@@ -67,9 +67,10 @@ public class DownloadFolderWatchWorker extends Worker {
             if(count[0]>=3000) break;
             if(file.isDirectory()) { scanDirectory(file,depth+1,seen,alerts,count); continue; }
             if(!file.isFile() || file.length()>MAX_FILE_BYTES) continue;
+            String name=file.getName()==null?"unknown":file.getName();
+            if(!name.toLowerCase(Locale.US).endsWith(".apk")) continue;
             count[0]++;
             try {
-                String name=file.getName()==null?"unknown":file.getName();
                 MessageDigest digest=MessageDigest.getInstance("SHA-256");
                 byte[] header=new byte[8]; int headerSize=0;
                 try(InputStream in=getApplicationContext().getContentResolver().openInputStream(file.getUri())) {
