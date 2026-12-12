@@ -284,6 +284,7 @@ public class MainActivity extends Activity {
             canvas.drawText("APK SAFETY REPORT",40,75,paint);
             paint.setTextSize(10f);
             int y=105;
+            int pageNumber=1;
             for(String paragraph:latestReport.split("\\n")) {
                 String remaining=paragraph;
                 if(remaining.isEmpty()) { y+=10; continue; }
@@ -299,7 +300,7 @@ public class MainActivity extends Activity {
                     if(y>800) {
                         document.finishPage(page);
                         page=document.startPage(new android.graphics.pdf.PdfDocument.PageInfo.Builder(
-                            595,842,document.getPages().size()+1).create());
+                            595,842,++pageNumber).create());
                         canvas=page.getCanvas();
                         y=50;
                     }
