@@ -55,7 +55,8 @@ public class MainActivity extends Activity {
         buildHome();
         promptAdultFilterSetup();
     }
-    private GradientDrawable bg(int color,int radius) { GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(radius); return d; }
+    private int dp(float value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
+    private GradientDrawable bg(int color,int radius) { GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(dp(radius)); return d; }
     private String joinStrings(Iterable<String> values,String delimiter) {
         StringBuilder out=new StringBuilder();
         for(String value:values) {
@@ -71,14 +72,14 @@ public class MainActivity extends Activity {
     private void gap(int h) { View v=new View(this); root.addView(v,new LinearLayout.LayoutParams(1,h)); }
     private Button button(String s,Runnable action) {
         Button b=new Button(this); b.setText(s); b.setTextColor(Color.WHITE); b.setTextSize(14); b.setAllCaps(false);
-        b.setBackground(bg(BLUE,16)); b.setOnClickListener(v->action.run()); return b;
+        b.setBackground(bg(BLUE,16)); b.setMinHeight(dp(48)); b.setPadding(dp(14),dp(10),dp(14),dp(10)); b.setOnClickListener(v->action.run()); return b;
     }
     private void addButton(String label,Runnable action) {
-        Button b=button(label,action); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.bottomMargin=9; root.addView(b,p);
+        Button b=button(label,action); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.bottomMargin=dp(9); root.addView(b,p);
     }
     private void section(String title) { gap(14); root.addView(text(title,12,0xFF6FA8FF,true)); gap(7); }
     private void card(String title,String desc) {
-        LinearLayout c=new LinearLayout(this); c.setOrientation(1); c.setPadding(15,12,15,12); c.setBackground(bg(PANEL,15));
+        LinearLayout c=new LinearLayout(this); c.setOrientation(1); c.setPadding(dp(15),dp(12),dp(15),dp(12)); c.setBackground(bg(PANEL,15));
         c.addView(text(title,15,Color.WHITE,true)); c.addView(text(desc,12,MUTED,false));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.bottomMargin=8; root.addView(c,lp);
     }
@@ -89,7 +90,7 @@ public class MainActivity extends Activity {
         page=new ScrollView(this);
         root=new LinearLayout(this);
         root.setOrientation(1);
-        root.setPadding(20,26,20,28);
+        root.setPadding(dp(20),dp(26),dp(20),dp(28));
         root.setBackgroundColor(BG);
         page.addView(root,new ScrollView.LayoutParams(-1,-2));
         shell.addView(page,new LinearLayout.LayoutParams(-1,0,1f));
@@ -99,7 +100,7 @@ public class MainActivity extends Activity {
         gap(24);
         LinearLayout hero=new LinearLayout(this);
         hero.setOrientation(1);
-        hero.setPadding(20,22,20,22);
+        hero.setPadding(dp(20),dp(22),dp(20),dp(22));
         hero.setBackground(bg(PANEL,20));
         hero.addView(text("🛡",40,Color.WHITE,true));
         hero.addView(text("Your phone. One simple safety check.",20,Color.WHITE,true));
@@ -114,8 +115,8 @@ public class MainActivity extends Activity {
         root.addView(scan,new LinearLayout.LayoutParams(-1,-2));
 
         gap(10);
-        addButton("Adult-content blocking: "+(getSharedPreferences("adult_filter",0).getBoolean("enabled",false)?"ON — manage":"OFF — turn on"),this::toggleAdultFilter);
-        root.addView(text("Blocking needs your approval. Android may allow encrypted DNS, another VPN or direct-IP access to bypass DNS filtering.",11,MUTED,false));
+        addButton("Set up adult-content blocking",this::toggleAdultFilter);
+        root.addView(text("Uses Android Private DNS. No VPN key icon is shown. Setup takes a few simple steps.",11,MUTED,false));
         addButton("Choose a folder for extra APK checks",this::pickWatchFolder);
         String watched=getSharedPreferences("folder_watch",0).getString("tree_name",null);
         if(watched!=null) {
@@ -152,33 +153,41 @@ public class MainActivity extends Activity {
         setContentView(shell);
     }
 
+    private static final String FAMILY_DNS_HOST = "family-filter-dns.cleanbrowsing.org";
+
     private void toggleAdultFilter() {
-        android.content.SharedPreferences prefs=getSharedPreferences("adult_filter",0);
-        boolean enabled=prefs.getBoolean("enabled",false);
-        if(enabled) {
-            Intent stop=new Intent(this,AdultFilterVpnService.class);
-            stop.setAction(AdultFilterVpnService.ACTION_STOP);
-            if(android.os.Build.VERSION.SDK_INT>=26) startForegroundService(stop); else startService(stop);
-            prefs.edit().putBoolean("enabled",false).apply();
-            Toast.makeText(this,"Adult-content DNS filter turned off.",Toast.LENGTH_SHORT).show();
-            buildHome();
-            return;
-        }
-        Intent consent=android.net.VpnService.prepare(this);
-        if(consent!=null) startActivityForResult(consent,7202);
-        else startAdultFilterService();
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Set up adult-content blocking")
+            .setMessage("CYBER-SHIELD uses Android Private DNS to block many known adult and explicit websites across Wi-Fi and mobile data.\\n\\n1. Copy this provider name:\\n" + FAMILY_DNS_HOST + "\\n\\n2. Open Private DNS settings.\\n3. Choose “Private DNS provider hostname”, paste the name and tap Save.\\n\\nThis method does not create the VPN key icon. Android 9 or newer is required. Some apps or encrypted DNS services may bypass DNS filtering.")
+            .setNegativeButton("Later", null)
+            .setNeutralButton("Copy name", (d,w) -> {
+                android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+                if(clipboard!=null) {
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Private DNS provider", FAMILY_DNS_HOST));
+                    Toast.makeText(this,"DNS name copied. Paste it in Private DNS settings.",Toast.LENGTH_LONG).show();
+                }
+            })
+            .setPositiveButton("Open settings", (d,w) -> openPrivateDnsSettings())
+            .show();
     }
 
-    private void startAdultFilterService() {
+    private void openPrivateDnsSettings() {
+        if(android.os.Build.VERSION.SDK_INT < 28) {
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("Android version not supported")
+                .setMessage("Automatic Private DNS is available on Android 9 and newer. This phone needs a different network-level setup.")
+                .setPositiveButton("OK",null).show();
+            return;
+        }
         try {
-            Intent start=new Intent(this,AdultFilterVpnService.class);
-            start.setAction(AdultFilterVpnService.ACTION_START);
-            if(android.os.Build.VERSION.SDK_INT>=26) startForegroundService(start); else startService(start);
-            getSharedPreferences("adult_filter",0).edit().putBoolean("enabled",true).apply();
-            Toast.makeText(this,"Adult-content DNS filter enabled.",Toast.LENGTH_LONG).show();
-            buildHome();
+            Intent i=new Intent("android.settings.PRIVATE_DNS_SETTINGS");
+            if(i.resolveActivity(getPackageManager())!=null) startActivity(i);
+            else startActivity(new Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS));
         } catch(Exception e) {
-            Toast.makeText(this,"Could not start content filter: "+e.getMessage(),Toast.LENGTH_LONG).show();
+            try { startActivity(new Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS)); }
+            catch(Exception ignored) {
+                Toast.makeText(this,"Open Android Settings → Network → Private DNS.",Toast.LENGTH_LONG).show();
+            }
         }
     }
 
@@ -187,10 +196,10 @@ public class MainActivity extends Activity {
         if(p.getBoolean("setup_prompted",false)) return;
         p.edit().putBoolean("setup_prompted",true).apply();
         new android.app.AlertDialog.Builder(this)
-            .setTitle("Turn on adult-content blocking?")
-            .setMessage("CYBER-SHIELD can use an Android VPN permission to filter many known adult domains. This is DNS-based protection, not an unbreakable block. Review the Android permission before enabling it.")
+            .setTitle("Set up adult-content blocking?")
+            .setMessage("Set Android Private DNS to block many known adult websites. This method does not show the VPN key icon. You will confirm the setting in Android.")
             .setNegativeButton("Not now",null)
-            .setPositiveButton("Enable protection",(d,w)->toggleAdultFilter())
+            .setPositiveButton("Set up", (d,w)->toggleAdultFilter())
             .show();
     }
 
@@ -209,7 +218,7 @@ public class MainActivity extends Activity {
         results.addView(text("SCAN COVERAGE",14,Color.WHITE,true));
         results.addView(text("Installed packages visible to Android were checked. Android does not permit a normal app to inspect other apps’ private data, all protected system files, or every browser activity. Shared files are checked only in folders you explicitly select.",11,MUTED,false));
         results.addView(text("A high-risk pattern is not a confirmed malware verdict. No verified malware-signature database is connected in this build.",11,MUTED,false));
-        latestReport += "\n\nDEVICE SECURITY\nAndroid: "+android.os.Build.VERSION.RELEASE+" / API "+android.os.Build.VERSION.SDK_INT+"\nSecurity patch: "+(patch==null?"Not reported":patch)+"\nSecure screen lock: "+(lock?"Enabled":"Not detected")+"\n\nSCAN COVERAGE\nInstalled packages visible to Android checked. Private app data and protected system areas are not accessible to ordinary apps. User-selected folders only are eligible for extra file checks.\nNo verified malware-signature database is connected; this report records high-risk patterns, not confirmed malware.";
+        latestReport += "\n\nDEVICE SECURITY\nAndroid: "+android.os.Build.VERSION.RELEASE+" / API "+android.os.Build.VERSION.SDK_INT+"\nSecurity patch: "+(patch==null?"Not reported":patch)+"\nSecure screen lock: "+(lock?"Enabled":"Not detected")+"\n\nSCAN COVERAGE\nInstalled packages visible to Android were checked. Private app data and protected system areas are restricted by Android. Shared files are checked only when a folder is selected. Results show only indicators detected by the checks performed; a clean result is not a guarantee that every possible threat is absent.";
         setStatus("Device scan complete",lock?"Installed apps and key device settings checked. Review any high-risk findings below.":"Scan complete. Review the screen-lock recommendation and any findings below.");
     }
 
@@ -290,7 +299,7 @@ public class MainActivity extends Activity {
 
     private File createPdfReport() {
         if(latestReport==null || latestReport.trim().isEmpty() || latestReport.equals("CYBER-SHIELD security report")) {
-            Toast.makeText(this,"Scan an APK first to create its report.",Toast.LENGTH_LONG).show();
+            Toast.makeText(this,"Run a device scan before creating a report.",Toast.LENGTH_LONG).show();
             return null;
         }
         File reportDir=new File(getCacheDir(),"reports");
@@ -298,7 +307,7 @@ public class MainActivity extends Activity {
             Toast.makeText(this,"Could not create report folder.",Toast.LENGTH_LONG).show();
             return null;
         }
-        File pdf=new File(reportDir,"cyber-shield-apk-report.pdf");
+        File pdf=new File(reportDir,"cyber-shield-device-report.pdf");
         android.graphics.pdf.PdfDocument document=new android.graphics.pdf.PdfDocument();
         try {
             android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -311,7 +320,7 @@ public class MainActivity extends Activity {
             canvas.drawText("CYBER-SHIELD",40,52,paint);
             paint.setTextSize(11f);
             paint.setTypeface(android.graphics.Typeface.create("sans-serif",0));
-            canvas.drawText("APK SAFETY REPORT",40,75,paint);
+            canvas.drawText("DEVICE SAFETY REPORT",40,75,paint);
             paint.setTextSize(10f);
             int y=105;
             int pageNumber=1;
@@ -352,7 +361,7 @@ public class MainActivity extends Activity {
         Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT);
         save.addCategory(Intent.CATEGORY_OPENABLE);
         save.setType("application/pdf");
-        save.putExtra(Intent.EXTRA_TITLE,"CYBER-SHIELD-APK-Report.pdf");
+        save.putExtra(Intent.EXTRA_TITLE,"CYBER-SHIELD-Device-Report.pdf");
         startActivityForResult(save,SAVE_PDF);
     }
 
@@ -363,8 +372,8 @@ public class MainActivity extends Activity {
             Uri uri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".fileprovider",pdf);
             Intent send=new Intent(Intent.ACTION_SEND);
             send.setType("application/pdf");
-            send.putExtra(Intent.EXTRA_SUBJECT,"CYBER-SHIELD APK safety report");
-            send.putExtra(Intent.EXTRA_TEXT,"APK scan report from CYBER-SHIELD. Static checks only; not a guarantee of safety.");
+            send.putExtra(Intent.EXTRA_SUBJECT,"CYBER-SHIELD device safety report");
+            send.putExtra(Intent.EXTRA_TEXT,"Device safety report from CYBER-SHIELD. Includes the checks performed and their coverage.");
             send.putExtra(Intent.EXTRA_STREAM,uri);
             send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(Intent.createChooser(send,"Share PDF report"));
