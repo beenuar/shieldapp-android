@@ -212,11 +212,16 @@ public class MainActivity extends Activity {
     }
     private void inspectApk(Uri uri) {
         status.setText("Inspecting selected APK…");
+        results.removeAllViews();
         File temp=null;
         try {
             temp=File.createTempFile("cyber-check-",".apk",getCacheDir());
-            InputStream in=getContentResolver().openInputStream(uri); FileOutputStream out=new FileOutputStream(temp);
-            byte[] buf=new byte[8192]; int n; while((n=in.read(buf))>0)out.write(buf,0,n); in.close(); out.close();
+            try (InputStream in=getContentResolver().openInputStream(uri);
+                 FileOutputStream out=new FileOutputStream(temp)) {
+                if (in == null) throw new IOException("Selected file could not be opened");
+                byte[] buf=new byte[8192]; int n;
+                while((n=in.read(buf))>0) out.write(buf,0,n);
+            }
             String hash=sha256(temp); PackageManager pm=getPackageManager();
             PackageInfo info=pm.getPackageArchiveInfo(temp.getAbsolutePath(),PackageManager.GET_PERMISSIONS);
             results.removeAllViews();
@@ -236,7 +241,14 @@ public class MainActivity extends Activity {
             setStatus("APK file check complete","File: "+temp.length()/1024+" KB • SHA-256 calculated");
             latestReport="CYBER-SHIELD APK FILE REPORT\nPackage: "+(info==null?"Unrecognized APK":info.packageName)+"\nFile size: "+temp.length()+" bytes\nSHA-256: "+hash+"\nStatic metadata only, not malware detection.";
             saveHistory("APK file metadata checked");
-        } catch(Exception e) { setStatus("Could not inspect APK","File may be unreadable or unsupported: "+e.getMessage()); }
+        } catch(Exception e) {
+            String reason=e.getMessage()==null?"unknown file error":e.getMessage();
+            setStatus("Could not inspect APK","File may be unreadable or unsupported: "+reason);
+            results.removeAllViews();
+            results.addView(text("APK inspection failed: "+reason,12,0xFFFFC66D,false));
+            latestReport="CYBER-SHIELD APK FILE REPORT\\nInspection failed: "+reason;
+            saveHistory("APK inspection failed");
+        }
         finally { if(temp!=null)temp.delete(); }
     }
     private String sha256(File f)throws Exception {
@@ -267,7 +279,13 @@ public class MainActivity extends Activity {
     private void checkNetwork() {
         results.removeAllViews(); ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
         Network n=cm.getActiveNetwork(); NetworkCapabilities c=n==null?null:cm.getNetworkCapabilities(n);
-        if(c==null) { results.addView(text("No active network connection detected.",13,0xFFFFC66D,false)); setStatus("Network check complete","Device appears offline."); saveHistory("Network check: offline"); return; }
+        if(c==null) {
+            results.addView(text("No active network connection detected.",13,0xFFFFC66D,false));
+            setStatus("Network check complete","Device appears offline.");
+            latestReport="CYBER-SHIELD NETWORK CHECK\\nConnection: Offline\\nNo active network was reported by Android.";
+            saveHistory("Network check: offline");
+            return;
+        }
         boolean wifi=c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
         boolean cell=c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR);
         boolean vpn=c.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
@@ -276,6 +294,9 @@ public class MainActivity extends Activity {
         results.addView(text("Internet capability: "+c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),12,MUTED,false));
         results.addView(text("Android does not expose Wi-Fi password/encryption details to ordinary apps on many versions. This check cannot certify the router or network as safe.",11,MUTED,false));
         setStatus("Network check complete",wifi?"Wi-Fi connection detected":cell?"Mobile data connection detected":"Network connection detected");
+        latestReport="CYBER-SHIELD NETWORK CHECK\\nConnection: "+(wifi?"Wi-Fi":cell?"Mobile data":vpn?"VPN":"Other network")
+            +"\\nVPN transport detected: "+vpn+"\\nInternet capability: "+c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            +"\\nThis is a basic Android connection check, not a router or network security audit.";
         saveHistory("Network check: "+(wifi?"Wi-Fi":cell?"mobile data":"other")+(vpn?", VPN detected":""));
     }
 }
