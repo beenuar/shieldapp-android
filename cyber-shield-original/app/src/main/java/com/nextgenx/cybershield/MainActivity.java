@@ -381,7 +381,7 @@ public class MainActivity extends Activity {
         if(km==null || !km.isDeviceSecure()) score-=18;
         if(!getSharedPreferences("live_protection",0).getBoolean("enabled",true)) score-=15;
         if(!getSharedPreferences("permission_watch",0).getBoolean("enabled",false)) score-=4;
-        String[] events=getSharedPreferences("scan_history",0).getString("items","").split("\\n");
+        String[] events=getSharedPreferences("scan_history",0).getString("items","").split("\n");
         int risky=0;
         for(int i=0;i<Math.min(20,events.length);i++) {
             String e=events[i].toLowerCase(Locale.US);
@@ -413,6 +413,7 @@ public class MainActivity extends Activity {
             .setNegativeButton("Cancel",(d,w)->{}).create();
         progress.show();
         android.speech.SpeechRecognizer recognizer=android.speech.SpeechRecognizer.createSpeechRecognizer(this);
+        progress.setOnCancelListener(d->{ recognizer.cancel(); recognizer.destroy(); });
         recognizer.setRecognitionListener(new android.speech.RecognitionListener() {
             public void onReadyForSpeech(Bundle p) {}
             public void onBeginningOfSpeech() {}
