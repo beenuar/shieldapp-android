@@ -32,7 +32,7 @@ public class MainActivity extends Activity {
     private static final int PICK_FOLDER = 4104;
     private static final int SAVE_PDF = 4105;
     private String pendingPdfPath;
-    private final int BG=0xFF08101F, PANEL=0xFF14243B, BLUE=0xFF1769E0, MUTED=0xFF9FB0C8;
+    private final int BG=0xFFFFFBF0, PANEL=0xFFFFFFFF, BLUE=0xFFFFC928, MUTED=0xFF62666F;\n    private final int INK=0xFF252525, BORDER=0xFFFFE39A, SOFT=0xFFFFF4CC, GREEN=0xFF18794E, RED=0xFFB42318;
     private final Set<String> sensitive = new HashSet<>(Arrays.asList(
         "android.permission.READ_SMS","android.permission.RECEIVE_SMS","android.permission.SEND_SMS","android.permission.RECEIVE_MMS",
         "android.permission.READ_CONTACTS","android.permission.WRITE_CONTACTS","android.permission.GET_ACCOUNTS",
@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG);
+        getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG);\n        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         // Stop any VPN filter left running by an older app version; the new setup uses Private DNS.
         try { stopService(new Intent(this,AdultFilterVpnService.class)); } catch(Exception ignored) {}
         getSharedPreferences("adult_filter",0).edit().putBoolean("enabled",false).apply();
@@ -58,7 +58,92 @@ public class MainActivity extends Activity {
         buildHome();
         promptAdultFilterSetup();
     }
-    private int dp(float value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
+    private void showInstallWatcherInfo() {
+        String latest="No new app install has been recorded yet.";
+        String[] rows=getSharedPreferences("scan_history",0).getString("items","").split("\\n");
+        for(String row:rows) if(row.contains("New app installed:")) { latest=row.substring(row.indexOf('|')+1); break; }
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("New APK / app watcher")
+            .setMessage("CYBER-SHIELD records newly installed apps when Android reports an install, reviews exposed package permissions and can show a notification. It cannot block installation or inspect another app’s private data.\n\nLatest event:\n"+latest)
+            .setPositiveButton("OK",null).show();
+    }
+
+    private Set<String> permissionSnapshot() {
+        Set<String> snapshot=new HashSet<>();
+        PackageManager pm=getPackageManager();
+        int flags=PackageManager.GET_PERMISSIONS;
+        List<PackageInfo> packages;
+        if(android.os.Build.VERSION.SDK_INT>=33)
+            packages=pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(flags));
+        else packages=pm.getInstalledPackages(flags);
+        for(PackageInfo info:packages) {
+            if(info.requestedPermissions==null) continue;
+            for(int i=0;i<info.requestedPermissions.length;i++) {
+                String permission=info.requestedPermissions[i];
+                boolean granted=info.requestedPermissionsFlags!=null &&
+                    i<info.requestedPermissionsFlags.length &&
+                    (info.requestedPermissionsFlags[i]&PackageInfo.REQUESTED_PERMISSION_GRANTED)!=0;
+                snapshot.add(info.packageName+"|"+permission+"|"+(granted?"1":"0"));
+            }
+        }
+        return snapshot;
+    }
+
+    private void togglePermissionMonitor() {
+        android.content.SharedPreferences prefs=getSharedPreferences("permission_watch",0);
+        boolean enabled=prefs.getBoolean("enabled",false);
+        if(enabled) {
+            prefs.edit().putBoolean("enabled",false).remove("snapshot").apply();
+            Toast.makeText(this,"Permission change alerts turned off.",Toast.LENGTH_SHORT).show();
+            buildHome();
+            return;
+        }
+        try {
+            Set<String> baseline=permissionSnapshot();
+            prefs.edit().putStringSet("snapshot",baseline).putBoolean("enabled",true).apply();
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("Permission change alerts enabled")
+                .setMessage("CYBER-SHIELD saved the current permission-grant snapshot. When you return to this app, it will compare Android-exposed permission states and add detected changes to Scan History. Android may limit which package details are visible.")
+                .setPositiveButton("OK",null).show();
+            buildHome();
+        } catch(Exception e) {
+            Toast.makeText(this,"Could not read permission states on this Android version.",Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void checkPermissionChanges() {
+        android.content.SharedPreferences prefs=getSharedPreferences("permission_watch",0);
+        if(!prefs.getBoolean("enabled",false)) return;
+        try {
+            Set<String> old=prefs.getStringSet("snapshot",new HashSet<>());
+            Set<String> current=permissionSnapshot();
+            List<String> changes=new ArrayList<>();
+            for(String item:current) if(!old.contains(item)) {
+                String[] p=item.split("\\|",3);
+                if(p.length==3) changes.add(p[0]+": "+p[1].substring(p[1].lastIndexOf('.')+1)+" → "+("1".equals(p[2])?"granted":"not granted"));
+            }
+            for(String item:old) if(!current.contains(item)) {
+                String[] p=item.split("\\|",3);
+                if(p.length==3 && current.stream().noneMatch(v->v.startsWith(p[0]+"|"+p[1]+"|")))
+                    changes.add(p[0]+": permission request no longer listed — "+p[1].substring(p[1].lastIndexOf('.')+1));
+            }
+            prefs.edit().putStringSet("snapshot",current).apply();
+            if(!changes.isEmpty()) {
+                String detail="Permission state changes detected: "+joinStrings(changes,"; ");
+                saveHistory(detail);
+                Toast.makeText(this,"CYBER-SHIELD detected "+changes.size()+" permission change(s). Check Scan History.",Toast.LENGTH_LONG).show();
+            }
+        } catch(Exception ignored) {
+            // Android may restrict package visibility or permission metadata on some devices.
+        }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        checkPermissionChanges();
+    }
+
+        private int dp(float value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
     private GradientDrawable bg(int color,int radius) { GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(dp(radius)); return d; }
     private String joinStrings(Iterable<String> values,String delimiter) {
         StringBuilder out=new StringBuilder();
@@ -70,89 +155,99 @@ public class MainActivity extends Activity {
     }
     private TextView text(String s,int size,int color,boolean bold) {
         TextView t=new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(color);
-        if(bold)t.setTypeface(null,Typeface.BOLD); t.setPadding(0,2,0,2); return t;
+        if(bold)t.setTypeface(null,Typeface.BOLD);
+        t.setLineSpacing(dp(2),1.0f); t.setPadding(0,dp(3),0,dp(3));
+        return t;
     }
     private void gap(int h) { View v=new View(this); root.addView(v,new LinearLayout.LayoutParams(1,dp(h))); }
     private Button button(String s,Runnable action) {
-        Button b=new Button(this); b.setText(s); b.setTextColor(Color.WHITE); b.setTextSize(14); b.setAllCaps(false);
-        b.setBackground(bg(BLUE,16)); b.setMinHeight(dp(48)); b.setPadding(dp(14),dp(10),dp(14),dp(10)); b.setOnClickListener(v->action.run()); return b;
+        Button b=new Button(this); b.setText(s); b.setTextColor(INK); b.setTextSize(15); b.setAllCaps(false);
+        b.setTypeface(null,Typeface.BOLD); b.setBackground(bg(BLUE,15));
+        b.setMinHeight(dp(54)); b.setPadding(dp(16),dp(12),dp(16),dp(12));
+        b.setOnClickListener(v->action.run()); return b;
     }
     private void addButton(String label,Runnable action) {
-        Button b=button(label,action); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.bottomMargin=dp(9); root.addView(b,p);
+        Button b=button(label,action);
+        GradientDrawable surface=bg(PANEL,15); surface.setStroke(dp(1),BORDER);
+        b.setBackground(surface); b.setTextColor(INK);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.bottomMargin=dp(10); root.addView(b,p);
     }
-    private void section(String title) { gap(14); root.addView(text(title,12,0xFF6FA8FF,true)); gap(7); }
+    private void section(String title) {
+        gap(18); TextView heading=text(title,12,0xFF8A6500,true);
+        heading.setLetterSpacing(0.06f); root.addView(heading); gap(8);
+    }
     private void card(String title,String desc) {
-        LinearLayout c=new LinearLayout(this); c.setOrientation(1); c.setPadding(dp(15),dp(12),dp(15),dp(12)); c.setBackground(bg(PANEL,15));
-        c.addView(text(title,15,Color.WHITE,true)); c.addView(text(desc,12,MUTED,false));
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.bottomMargin=8; root.addView(c,lp);
+        LinearLayout c=new LinearLayout(this); c.setOrientation(1);
+        c.setPadding(dp(16),dp(14),dp(16),dp(14)); c.setBackground(bg(PANEL,16));
+        GradientDrawable outline=bg(PANEL,16); outline.setStroke(dp(1),BORDER); c.setBackground(outline);
+        c.addView(text(title,16,INK,true)); c.addView(text(desc,13,MUTED,false));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.bottomMargin=dp(9); root.addView(c,lp);
     }
     private void buildHome() {
         LinearLayout shell=new LinearLayout(this);
-        shell.setOrientation(LinearLayout.VERTICAL);
-        shell.setBackgroundColor(BG);
-        page=new ScrollView(this);
-        root=new LinearLayout(this);
-        root.setOrientation(1);
-        root.setPadding(dp(20),dp(26),dp(20),dp(28));
-        root.setBackgroundColor(BG);
+        shell.setOrientation(LinearLayout.VERTICAL); shell.setBackgroundColor(BG);
+        page=new ScrollView(this); page.setFillViewport(true);
+        root=new LinearLayout(this); root.setOrientation(1);
+        root.setPadding(dp(18),dp(22),dp(18),dp(28)); root.setBackgroundColor(BG);
         page.addView(root,new ScrollView.LayoutParams(-1,-2));
         shell.addView(page,new LinearLayout.LayoutParams(-1,0,1f));
 
-        root.addView(text("◈  CYBER-SHIELD",25,Color.WHITE,true));
-        root.addView(text("One-tap phone safety and family content protection",14,MUTED,false));
-        gap(24);
-        LinearLayout hero=new LinearLayout(this);
-        hero.setOrientation(1);
-        hero.setPadding(dp(20),dp(22),dp(20),dp(22));
-        hero.setBackground(bg(PANEL,20));
-        hero.addView(text("🛡",40,Color.WHITE,true));
-        hero.addView(text("Your phone. One simple safety check.",20,Color.WHITE,true));
-        hero.addView(text("Checks installed apps and key Android security settings in one place. Only high-risk patterns are shown as findings.",13,MUTED,false));
+        LinearLayout brand=new LinearLayout(this); brand.setOrientation(1);
+        brand.addView(text("◈  CYBER-SHIELD",25,INK,true));
+        brand.addView(text("Simple protection. Clear answers.",14,MUTED,false));
+        root.addView(brand);
+        gap(18);
+
+        LinearLayout hero=new LinearLayout(this); hero.setOrientation(1);
+        hero.setPadding(dp(18),dp(18),dp(18),dp(18)); hero.setBackground(bg(SOFT,20));
+        hero.addView(text("🛡",36,INK,true));
+        hero.addView(text("Your phone safety centre",21,INK,true));
+        hero.addView(text("Check installed apps, device settings and selected files. We show review-worthy signals, not guesses.",13,INK,false));
         root.addView(hero);
 
-        gap(18);
+        gap(14);
         Button scan=button("SCAN MY DEVICE",this::runScamDeviceScan);
-        scan.setTextSize(18);
-        scan.setTypeface(null,Typeface.BOLD);
-        scan.setPadding(dp(12),dp(18),dp(12),dp(18));
+        scan.setTextSize(18); scan.setMinHeight(dp(64));
+        scan.setBackground(bg(BLUE,18));
         root.addView(scan,new LinearLayout.LayoutParams(-1,-2));
+        root.addView(text("One tap • On-device checks • Clear report",11,MUTED,false));
 
-        gap(10);
+        section("QUICK PROTECTION TOOLS");
+        addButton("▦  Scan a QR code",this::scanQr);
+        addButton("⬇  Check an APK file",this::pickApk);
+        addButton("↗  Check a website link",this::showUrlDialog);
+        addButton("🔔  New app install alerts",()->showInstallWatcherInfo());
+        addButton(getSharedPreferences("permission_watch",0).getBoolean("enabled",false)
+            ? "✓  Permission change alerts: ON" : "＋  Turn on permission change alerts",this::togglePermissionMonitor);
+
+        section("DEVICE & FAMILY SAFETY");
         addButton("Set up adult-content blocking",this::toggleAdultFilter);
-        root.addView(text("Uses Android Private DNS. No VPN key icon is shown. Setup takes a few simple steps.",11,MUTED,false));
+        root.addView(text("Android Private DNS setup. No VPN key icon. Some apps or encrypted DNS can bypass filtering.",11,MUTED,false));
         addButton("Choose a folder for extra APK checks",this::pickWatchFolder);
         String watched=getSharedPreferences("folder_watch",0).getString("tree_name",null);
         if(watched!=null) {
-            root.addView(text("Folder monitoring: "+watched+" (Android may defer periodic checks)",11,MUTED,false));
+            card("Folder monitoring is set",watched+" • Android may defer background checks.");
             addButton("Turn off folder monitoring",this::stopFolderWatch);
         }
 
         section("LATEST DEVICE SCAN RESULT");
-        status=text("Ready to scan",15,Color.WHITE,true);
-        root.addView(status);
-        summary=text("Ready. Tap the large button to check your phone.",13,MUTED,false);
-        root.addView(summary);
-        results=new LinearLayout(this);
-        results.setOrientation(1);
-        root.addView(results);
-        results.addView(text("Your result will appear here after the scan.",12,MUTED,false));
-
+        status=text("Ready to scan",16,INK,true); root.addView(status);
+        summary=text("Tap SCAN MY DEVICE to begin.",13,MUTED,false); root.addView(summary);
+        results=new LinearLayout(this); results.setOrientation(1); root.addView(results);
+        results.addView(text("Your scan results will appear here.",12,MUTED,false));
         gap(8);
         addButton("Download PDF report",this::downloadReport);
         addButton("Share PDF report",this::shareReport);
 
-        section("SCAN HISTORY");
-        history=new LinearLayout(this);
-        history.setOrientation(1);
-        root.addView(history);
+        section("SCAN & ALERT HISTORY");
+        history=new LinearLayout(this); history.setOrientation(1); root.addView(history);
         showHistory();
-        TextView clear=text("Clear scan history",12,0xFFFFC66D,true);
-        clear.setPadding(4,12,4,12);
-        clear.setOnClickListener(v->confirmClearHistory());
-        root.addView(clear);
+        TextView clear=text("Clear scan history",13,0xFF8A6500,true);
+        clear.setPadding(dp(4),dp(12),dp(4),dp(12));
+        clear.setOnClickListener(v->confirmClearHistory()); root.addView(clear);
 
-        gap(12);
-        root.addView(text("Privacy: checks run on this phone. Android does not let ordinary apps inspect every private app file or protected system area. No scan can promise 100% malware detection.",11,MUTED,false));
+        gap(14);
+        card("Privacy & scan limits","Checks run on this phone. Android restricts access to other apps’ private data and protected system areas. No scan can guarantee 100% malware detection.");
         setContentView(shell);
     }
 
@@ -214,9 +309,9 @@ public class MainActivity extends Activity {
         android.app.KeyguardManager km=(android.app.KeyguardManager)getSystemService(KEYGUARD_SERVICE);
         boolean lock=km!=null && km.isDeviceSecure();
         String patch=android.os.Build.VERSION.SECURITY_PATCH;
-        results.addView(text("PHONE SECURITY",14,Color.WHITE,true));
+        results.addView(text("PHONE SECURITY",14,INK,true));
         results.addView(text("Android "+android.os.Build.VERSION.RELEASE+" • security patch "+(patch==null||patch.isEmpty()?"not reported":patch),12,MUTED,false));
-        results.addView(text("Screen lock: "+(lock?"enabled":"not detected"),12,lock?0xFF7DDBB0:0xFFFFC66D,false));
+        results.addView(text("Screen lock: "+(lock?"enabled":"not detected"),12,lock?GREEN:0xFF8A6500,false));
         if(!lock) results.addView(text("Action: set a PIN, password or strong screen lock in Android Settings.",12,0xFFFFC66D,false));
         results.addView(text("SCAN COVERAGE",14,Color.WHITE,true));
         results.addView(text("Installed packages visible to Android were checked. Android does not permit a normal app to inspect other apps’ private data, all protected system files, or every browser activity. Shared files are checked only in folders you explicitly select.",11,MUTED,false));
@@ -296,7 +391,7 @@ public class MainActivity extends Activity {
     private void showPrivacyPolicy() {
         new android.app.AlertDialog.Builder(this)
             .setTitle("Privacy & data")
-            .setMessage("CYBER-SHIELD processes the checks in this build on your device. It does not upload scan results, APK files, QR contents, links, contacts, messages or location to a server. No account or payment is used. Camera access is used only when you choose QR scanning. You can stop a scan by leaving the screen.\n\nImportant: the app does not contain a verified malware signature engine and does not guarantee malware detection. The optional adult-content VPN sends DNS lookups to CleanBrowsing Family Filter (185.228.168.168 / 185.228.169.168); the provider processes those domain lookups to apply filtering. Browser encrypted DNS/DoH, other VPNs and direct-IP access may bypass DNS filtering. Disable the filter at any time in the app.\n\nFor questions, use the contact details on the official app listing once published.")
+            .setMessage("CYBER-SHIELD processes the checks in this build on your device. It does not upload scan results, APK files, QR contents, links, contacts, messages or location to a server. No account or payment is used. Camera access is used only when you choose QR scanning. You can stop a scan by leaving the screen.\n\nImportant: the app does not contain a verified malware signature engine and does not guarantee malware detection. The optional adult-content filter uses Android Private DNS and sends domain lookups to the selected DNS provider. Browser encrypted DNS/DoH, other VPNs and direct-IP access may bypass DNS filtering. Change Private DNS in Android Settings at any time.\n\nFor questions, use the contact details on the official app listing once published.")
             .setPositiveButton("OK",null).show();
     }
 
@@ -544,7 +639,7 @@ public class MainActivity extends Activity {
             results.addView(text("Size: "+copied+" bytes",12,MUTED,false));
             results.addView(text("SHA-256: "+hash,11,0xFF7DDBB0,false));
             results.addView(text("Detected header: "+signature,12,MUTED,false));
-            if(doubleExtension) results.addView(text("HIGH RISK PATTERN: double extension disguises an executable-type file.",13,0xFFFF8A8A,true));
+            if(doubleExtension) results.addView(text("HIGH RISK PATTERN: double extension disguises an executable-type file.",13,RED,true));
             else if(executable) results.addView(text("CAUTION: executable or script-like file. Only open it if you trust its source.",13,0xFFFFC66D,true));
             else results.addView(text("No obvious executable filename extension detected. This does not establish that the file is safe.",12,MUTED,false));
             results.addView(text("This check uses filename patterns, file header and hash only. It does not run a malware signature engine or inspect every file format.",11,MUTED,false));
@@ -672,7 +767,7 @@ public class MainActivity extends Activity {
     private void showUrlResult(String raw,String source) {
         String u=raw==null?"":raw.trim(); results.removeAllViews();
         List<String> warnings=UrlSafetyAnalyzer.analyze(u);
-        results.addView(text(source+": "+u,12,Color.WHITE,true));
+        results.addView(text(source+": "+u,12,INK,true));
         if(warnings.isEmpty())results.addView(text("No basic warning pattern detected. This does NOT mean the website is safe.",13,0xFFFFC66D,false));
         else for(String w:warnings)results.addView(text("⚠ "+w,12,0xFFFFC66D,false));
         results.addView(text("Never enter passwords, OTPs or payment details on a link received unexpectedly. This check is offline and cannot confirm site reputation.",11,MUTED,false));
