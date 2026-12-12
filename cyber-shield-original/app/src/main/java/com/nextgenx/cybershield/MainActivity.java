@@ -75,39 +75,82 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.bottomMargin=8; root.addView(c,lp);
     }
     private void buildHome() {
-        page=new ScrollView(this); root=new LinearLayout(this); root.setOrientation(1);
-        root.setPadding(20,22,20,28); root.setBackgroundColor(BG); page.addView(root); setContentView(page);
-        root.addView(text("◈  CYBER-SHIELD",24,Color.WHITE,true));
-        root.addView(text("Simple security. Clear control.",13,MUTED,false)); gap(18);
-        LinearLayout hero=new LinearLayout(this); hero.setOrientation(1); hero.setPadding(18,17,18,17); hero.setBackground(bg(PANEL,20));
-        hero.addView(text("🛡",36,Color.WHITE,true)); hero.addView(text("Your device security",19,Color.WHITE,true));
-        status=text("Ready to check your device",13,0xFFB7C7DC,false); hero.addView(status);
-        summary=text("Run a scan to see security findings.",12,MUTED,false); hero.addView(summary); root.addView(hero);
-        section("DEVICE CHECKS");
-        addButton("SCAN INSTALLED APPS",this::scanApps);
-        addButton("SHARE SECURITY REPORT",this::shareReport);
-        addButton("SCAN AN APK FILE",this::pickApk);
-        addButton("CHECK WI-FI / NETWORK",this::checkNetwork);
-        addButton("CHECK DEVICE SECURITY",this::checkDeviceSecurity);
-        addButton("OPEN ANDROID SECURITY SETTINGS",this::openSecuritySettings);
-        addButton("PRIVACY & DATA POLICY",this::showPrivacyPolicy);
-        section("LINK & QR PROTECTION");
-        addButton("CHECK A WEBSITE LINK",this::showUrlDialog);
-        addButton("SCAN QR CODE",this::scanQr);
-        section("SECURITY ADVICE");
-        card("App permissions","Review apps requesting SMS, contacts, microphone, camera, location or install privileges.");
-        card("Phishing warning","Be cautious of shortened links, misspelled domains, urgent payment requests and unknown APK downloads.");
-        card("Wi-Fi safety","Use WPA2/WPA3 protected networks, keep router firmware updated and avoid sensitive activity on public Wi-Fi.");
-        section("LATEST RESULTS");
+        LinearLayout shell=new LinearLayout(this);
+        shell.setOrientation(LinearLayout.VERTICAL);
+        shell.setBackgroundColor(BG);
+        page=new ScrollView(this);
+        root=new LinearLayout(this);
+        root.setOrientation(1);
+        root.setPadding(20,22,20,24);
+        root.setBackgroundColor(BG);
+        page.addView(root,new ScrollView.LayoutParams(-1,-2));
+        shell.addView(page,new LinearLayout.LayoutParams(-1,0,1f));
+
+        root.addView(text("◈  CYBER-SHIELD",25,Color.WHITE,true));
+        root.addView(text("One scan. A clearer view of your device.",13,MUTED,false));
+        gap(18);
+        LinearLayout hero=new LinearLayout(this);
+        hero.setOrientation(1); hero.setPadding(18,18,18,18); hero.setBackground(bg(PANEL,20));
+        hero.addView(text("🛡",38,Color.WHITE,true));
+        hero.addView(text("SCAM MY DEVICE",21,Color.WHITE,true));
+        status=text("Protection check is ready",14,0xFFB7C7DC,false); hero.addView(status);
+        summary=text("Tap the single button below to check visible installed apps, device security and network status.",12,MUTED,false); hero.addView(summary);
+        root.addView(hero);
+
+        section("WHAT THE DEVICE SCAN CHECKS");
+        card("Installed apps","Reviews Android-visible apps for selected sensitive permission requests. A permission request is a review signal, not proof of a scam.");
+        card("Device security","Checks Android version, security patch date and whether a secure screen lock is enabled.");
+        card("Network status","Checks whether Wi-Fi, mobile data or VPN transport is active. It does not certify router safety.");
+        card("Files and APKs","Android requires the owner to select files or folders for access. This build does not silently read every private file or inspect other apps' private storage.");
+
+        section("LATEST SCAN REPORT");
         results=new LinearLayout(this); results.setOrientation(1); root.addView(results);
-        results.addView(text("No checks run yet. Choose a check above to see its findings here.",12,MUTED,false));
-        section("SCAN HISTORY");
+        results.addView(text("No device scan has been run yet.",12,MUTED,false));
+        section("SCAM HISTORY");
         history=new LinearLayout(this); history.setOrientation(1); root.addView(history); showHistory();
-        addButton("CLEAR SCAN HISTORY",this::confirmClearHistory);
-        section("IMPORTANT LIMITS");
-        card("Honest protection status","This version performs local permission, APK metadata, link-pattern and network checks. It does not provide always-on malware blocking, cloud reputation, a VPN, or guaranteed detection. Android limits one app's access to other apps' private data.");
-        card("Subscription","Payment and subscription features are intentionally not included.");
-        root.addView(text("CYBER-SHIELD • Android security utility • Version 1.4.0",10,0xFF71849E,false));
+        gap(12);
+        card("Adult-content protection","Blocking every adult page inside Chrome and other browsers requires an explicitly enabled filtering VPN and a maintained domain-block list. This build does not yet provide system-wide adult-content blocking; it will not pretend that pages are blocked.");
+        root.addView(text("Local checks • No payment • No silent file upload",11,0xFF71849E,false));
+
+        Button scan=button("SCAM MY DEVICE",this::runScamDeviceScan);
+        scan.setTextSize(18); scan.setTypeface(null,Typeface.BOLD); scan.setPadding(12,15,12,15);
+        LinearLayout.LayoutParams scanLp=new LinearLayout.LayoutParams(-1,-2);
+        scanLp.setMargins(18,10,18,18); shell.addView(scan,scanLp);
+        setContentView(shell);
+    }
+
+    private void runScamDeviceScan() {
+        if(status!=null) status.setText("Scanning device-visible security signals…");
+        if(results!=null) results.removeAllViews();
+        scanApps();
+        final String appReport=latestReport;
+        results.addView(text("DEVICE SECURITY",13,0xFF6FA8FF,true));
+        android.app.KeyguardManager km=(android.app.KeyguardManager)getSystemService(KEYGUARD_SERVICE);
+        boolean lock=km!=null && km.isDeviceSecure();
+        String patch=android.os.Build.VERSION.SECURITY_PATCH;
+        results.addView(text("Android "+android.os.Build.VERSION.RELEASE+" • API "+android.os.Build.VERSION.SDK_INT,12,Color.WHITE,false));
+        results.addView(text("Security patch: "+(patch==null||patch.isEmpty()?"Not reported":patch),12,MUTED,false));
+        results.addView(text("Secure screen lock: "+(lock?"Enabled":"Not detected"),12,lock?0xFF7DDBB0:0xFFFFC66D,false));
+
+        results.addView(text("NETWORK STATUS",13,0xFF6FA8FF,true));
+        ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+        Network active=cm==null?null:cm.getActiveNetwork();
+        NetworkCapabilities caps=active==null?null:cm.getNetworkCapabilities(active);
+        boolean wifi=caps!=null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
+        boolean cell=caps!=null && caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR);
+        boolean vpn=caps!=null && caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
+        results.addView(text("Connection: "+(caps==null?"Offline":wifi?"Wi-Fi":cell?"Mobile data":vpn?"VPN":"Other"),12,Color.WHITE,false));
+        results.addView(text("VPN transport: "+(vpn?"Detected":"Not detected"),12,MUTED,false));
+
+        latestReport=appReport+"\n\nDEVICE SECURITY\nAndroid: "+android.os.Build.VERSION.RELEASE+" / API "+android.os.Build.VERSION.SDK_INT+
+            "\nSecurity patch: "+patch+"\nSecure screen lock: "+lock+
+            "\n\nNETWORK STATUS\nConnection: "+(caps==null?"Offline":wifi?"Wi-Fi":cell?"Mobile data":vpn?"VPN":"Other")+
+            "\nVPN transport: "+vpn+
+            "\n\nSCOPE: Android-visible installed apps, selected permission indicators, device posture and connection type only. This is not a complete malware scan or a guarantee of safety.";
+        setStatus("Device scan complete","App permissions, device security and network status were checked. Review findings below.");
+        results.addView(text("SCOPE LIMIT",11,MUTED,false));
+        results.addView(text("Android limits package visibility and access to private app data. This scan cannot guarantee detection of every scam, malware file or website.",11,MUTED,false));
+        saveHistory("SCAM MY DEVICE: app, device and network checks completed");
     }
     private void setStatus(String s,String detail) { status.setText(s); summary.setText(detail); }
     private void saveHistory(String s) {
