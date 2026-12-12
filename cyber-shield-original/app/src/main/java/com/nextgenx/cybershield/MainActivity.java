@@ -453,11 +453,7 @@ public class MainActivity extends Activity {
             pendingPdfPath=null;
             return;
         }
-        if(requestCode==7202) {
-            if(resultCode==RESULT_OK) startAdultFilterService();
-            else Toast.makeText(this,"Adult-content filter permission was not granted.",Toast.LENGTH_LONG).show();
-            return;
-        }
+        // Private DNS setup is handled in Android Settings; no VPN permission callback is used.
         if(requestCode==PICK_APK && resultCode==RESULT_OK && data!=null && data.getData()!=null) inspectApk(data.getData());
         if(requestCode==PICK_FILE && resultCode==RESULT_OK && data!=null && data.getData()!=null) inspectAnyFile(data.getData());
         if(requestCode==PICK_FOLDER && resultCode==RESULT_OK && data!=null && data.getData()!=null) saveWatchFolder(data);
