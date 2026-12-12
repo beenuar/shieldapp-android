@@ -25,6 +25,7 @@ import com.google.zxing.integration.android.IntentResult;
 public class MainActivity extends Activity {
     private LinearLayout root, results;
     private TextView status, summary;
+    private String latestReport = "CYBER-SHIELD security report";
     private static final int PICK_APK = 4102;
     private final int BG=0xFF08101F, PANEL=0xFF14243B, BLUE=0xFF1769E0, MUTED=0xFF9FB0C8;
     private final Set<String> sensitive = new HashSet<>(Arrays.asList(
@@ -70,6 +71,7 @@ public class MainActivity extends Activity {
         summary=text("Run a scan to see security findings.",12,MUTED,false); hero.addView(summary); root.addView(hero);
         section("DEVICE CHECKS");
         addButton("SCAN INSTALLED APPS",this::scanApps);
+        addButton("SHARE SECURITY REPORT",this::shareReport);
         addButton("SCAN AN APK FILE",this::pickApk);
         addButton("CHECK WI-FI / NETWORK",this::checkNetwork);
         addButton("CHECK DEVICE SECURITY",this::checkDeviceSecurity);
@@ -127,7 +129,20 @@ public class MainActivity extends Activity {
         }
         results.addView(text("Basic device posture only. This does not verify boot integrity, root status, firmware authenticity or all device vulnerabilities.",11,MUTED,false));
         setStatus("Device security check complete",lock?"Secure screen lock is enabled":"Secure screen lock was not detected");
+        latestReport="CYBER-SHIELD DEVICE CHECK\nAndroid: "+android.os.Build.VERSION.RELEASE+" / API "+android.os.Build.VERSION.SDK_INT+"\nSecurity patch: "+patch+"\nSecure screen lock: "+lock;
         saveHistory("Device posture check");
+    }
+
+
+    private void shareReport() {
+        Intent send=new Intent(Intent.ACTION_SEND); send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT,"CYBER-SHIELD security report");
+        send.putExtra(Intent.EXTRA_TEXT,latestReport+"\n\nLocal checks only; this is not a guarantee that the device or file is malware-free.");
+        startActivity(Intent.createChooser(send,"Share security report"));
+    }
+    private void openAppSettings(String packageName) {
+        try { startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+packageName))); }
+        catch(Exception e) { Toast.makeText(this,"Could not open app settings.",Toast.LENGTH_SHORT).show(); }
     }
 
     private void scanApps() {
@@ -140,18 +155,31 @@ public class MainActivity extends Activity {
             try {
                 PackageInfo pi=pm.getPackageInfo(pkg,PackageManager.GET_PERMISSIONS);
                 List<String> found=new ArrayList<>();
-                if(pi.requestedPermissions!=null) for(String permission:pi.requestedPermissions) if(sensitive.contains(permission))
-                    found.add(permission.substring(permission.lastIndexOf('.')+1).replace('_',' ').toLowerCase(Locale.US));
+                List<String> granted=new ArrayList<>();
+                if(pi.requestedPermissions!=null) for(int ix=0;ix<pi.requestedPermissions.length;ix++) {
+                    String permission=pi.requestedPermissions[ix];
+                    if(sensitive.contains(permission)) {
+                        String label=permission.substring(permission.lastIndexOf('.')+1).replace('_',' ').toLowerCase(Locale.US);
+                        found.add(label);
+                        if(pi.requestedPermissionsFlags!=null && ix<pi.requestedPermissionsFlags.length &&
+                           (pi.requestedPermissionsFlags[ix]&PackageInfo.REQUESTED_PERMISSION_GRANTED)!=0) granted.add(label);
+                    }
+                }
                 if(!found.isEmpty()) {
-                    flagged++; TextView row=text("⚠ "+ri.loadLabel(pm)+"\n"+String.join(", ",found),12,0xFFFFC66D,false);
-                    row.setPadding(11,9,11,9); row.setBackground(bg(0xFF2A2630,12));
-                    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.bottomMargin=6; results.addView(row,lp);
+                    flagged++;
+                    LinearLayout card=new LinearLayout(this); card.setOrientation(1); card.setPadding(11,9,11,9); card.setBackground(bg(0xFF2A2630,12));
+                    card.addView(text("⚠ "+ri.loadLabel(pm),13,0xFFFFC66D,true));
+                    card.addView(text("Sensitive requested: "+String.join(", ",found),11,MUTED,false));
+                    card.addView(text("Currently granted: "+(granted.isEmpty()?"None reported":String.join(", ",granted)),11,granted.isEmpty()?0xFF7DDBB0:0xFFFFC66D,false));
+                    card.addView(button("Review app permissions",()->openAppSettings(pkg)));
+                    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.bottomMargin=7; results.addView(card,lp);
                 }
             } catch(Exception ignored) {}
         }
         if(flagged==0)results.addView(text("No selected sensitive permissions found in the visible app list.",12,0xFF7DDBB0,false));
         else results.addView(text("A permission request is not proof of malware. Check whether the app's purpose justifies it.",11,MUTED,false));
-        setStatus("App permission scan complete",checked+" visible apps checked • "+flagged+" requested selected sensitive permissions");
+        setStatus("App permission scan complete",checked+" visible apps checked • "+flagged+" request selected sensitive permissions");
+        latestReport="CYBER-SHIELD APP PERMISSION REPORT\nApps checked: "+checked+"\nApps with selected sensitive permission requests: "+flagged+"\nReview flagged apps in Android Settings. A permission request is not proof of malware.";
         saveHistory("Installed app permission scan: "+checked+" apps, "+flagged+" flagged for review");
     }
     private void pickApk() {
@@ -185,9 +213,14 @@ public class MainActivity extends Activity {
                 List<String> found=new ArrayList<>();
                 if(info.requestedPermissions!=null)for(String p:info.requestedPermissions)if(sensitive.contains(p))found.add(p.substring(p.lastIndexOf('.')+1));
                 results.addView(text("Selected sensitive permissions: "+(found.isEmpty()?"None detected":String.join(", ",found)),12,found.isEmpty()?0xFF7DDBB0:0xFFFFC66D,false));
+                int appFlags=info.applicationInfo==null?0:info.applicationInfo.flags;
+                boolean debug=(appFlags&ApplicationInfo.FLAG_DEBUGGABLE)!=0;
+                results.addView(text("Debuggable build: "+(debug?"Yes — review before installing":"No debug flag detected"),12,debug?0xFFFFC66D:0xFF7DDBB0,false));
+                results.addView(text("Requested permission count: "+(info.requestedPermissions==null?0:info.requestedPermissions.length),12,MUTED,false));
                 results.addView(text("Metadata and permissions only: this is not a malware signature scan and cannot prove the APK is safe.",11,MUTED,false));
             }
             setStatus("APK file check complete","File: "+temp.length()/1024+" KB • SHA-256 calculated");
+            latestReport="CYBER-SHIELD APK FILE REPORT\nPackage: "+(info==null?"Unrecognized APK":info.packageName)+"\nFile size: "+temp.length()+" bytes\nSHA-256: "+hash+"\nStatic metadata only, not malware detection.";
             saveHistory("APK file metadata checked");
         } catch(Exception e) { setStatus("Could not inspect APK","File may be unreadable or unsupported: "+e.getMessage()); }
         finally { if(temp!=null)temp.delete(); }
@@ -225,6 +258,7 @@ public class MainActivity extends Activity {
         else for(String w:warnings)results.addView(text("⚠ "+w,12,0xFFFFC66D,false));
         results.addView(text("Never enter passwords, OTPs or payment details on a link received unexpectedly. This check is offline and cannot confirm site reputation.",11,MUTED,false));
         setStatus("Link check finished",warnings.size()+" warning pattern(s) found • no live reputation lookup");
+        latestReport="CYBER-SHIELD LINK CHECK\n"+source+": "+u+"\nWarnings: "+(warnings.isEmpty()?"No basic warning pattern detected":String.join("; ",warnings))+"\nOffline heuristic only; no reputation lookup.";
         saveHistory(source+" checked: "+warnings.size()+" warning(s)");
     }
     private void scanQr() {
