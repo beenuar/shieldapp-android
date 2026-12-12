@@ -16,6 +16,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.HandlerThread;
 import android.content.pm.ServiceInfo;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -32,7 +33,8 @@ public final class LiveProtectionService extends Service {
     private static final String CHANNEL = "live_protection";
     private static final int NOTIFICATION_ID = 9100;
     private static final long CHECK_INTERVAL_MS = 90_000L;
-    private final Handler handler = new Handler(Looper.getMainLooper());
+    private HandlerThread workerThread;
+    private Handler handler;
     private final Set<String> sensitive = new HashSet<>(Arrays.asList(
         "android.permission.READ_SMS", "android.permission.RECEIVE_SMS", "android.permission.SEND_SMS",
         "android.permission.READ_CONTACTS", "android.permission.WRITE_CONTACTS", "android.permission.GET_ACCOUNTS",
@@ -64,6 +66,9 @@ public final class LiveProtectionService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
+        workerThread = new HandlerThread("CyberShieldMonitor");
+        workerThread.start();
+        handler = new Handler(workerThread.getLooper());
         createChannel();
         Notification notification = buildOngoingNotification("Watching Android-visible security signals");
         if (Build.VERSION.SDK_INT >= 34) {
@@ -79,7 +84,8 @@ public final class LiveProtectionService extends Service {
     }
 
     @Override public void onDestroy() {
-        handler.removeCallbacks(monitor);
+        if (handler != null) handler.removeCallbacks(monitor);
+        if (workerThread != null) workerThread.quitSafely();
         super.onDestroy();
     }
 
