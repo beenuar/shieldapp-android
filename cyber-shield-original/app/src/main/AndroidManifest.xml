@@ -13,12 +13,6 @@
         android:label="CYBER-SHIELD"
         android:usesCleartextTraffic="false"
         android:allowBackup="false">
-        <activity
-            android:name="com.journeyapps.barcodescanner.CaptureActivity"
-            android:screenOrientation="fullSensor"
-            android:stateNotNeeded="true"
-            android:exported="false"
-            android:windowSoftInputMode="stateAlwaysHidden" />
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
