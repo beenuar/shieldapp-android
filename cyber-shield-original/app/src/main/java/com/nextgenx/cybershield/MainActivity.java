@@ -29,11 +29,16 @@ public class MainActivity extends Activity {
     private static final int PICK_APK = 4102;
     private final int BG=0xFF08101F, PANEL=0xFF14243B, BLUE=0xFF1769E0, MUTED=0xFF9FB0C8;
     private final Set<String> sensitive = new HashSet<>(Arrays.asList(
-        "android.permission.READ_SMS","android.permission.RECEIVE_SMS","android.permission.SEND_SMS",
-        "android.permission.READ_CONTACTS","android.permission.WRITE_CONTACTS","android.permission.READ_CALL_LOG",
-        "android.permission.RECORD_AUDIO","android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_BACKGROUND_LOCATION",
-        "android.permission.CAMERA","android.permission.READ_PHONE_STATE","android.permission.CALL_PHONE",
-        "android.permission.SYSTEM_ALERT_WINDOW","android.permission.REQUEST_INSTALL_PACKAGES"
+        "android.permission.READ_SMS","android.permission.RECEIVE_SMS","android.permission.SEND_SMS","android.permission.RECEIVE_MMS",
+        "android.permission.READ_CONTACTS","android.permission.WRITE_CONTACTS","android.permission.GET_ACCOUNTS",
+        "android.permission.READ_CALL_LOG","android.permission.WRITE_CALL_LOG","android.permission.PROCESS_OUTGOING_CALLS",
+        "android.permission.READ_CALENDAR","android.permission.WRITE_CALENDAR",
+        "android.permission.RECORD_AUDIO","android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION","android.permission.CAMERA","android.permission.READ_PHONE_STATE",
+        "android.permission.READ_PHONE_NUMBERS","android.permission.CALL_PHONE","android.permission.BODY_SENSORS",
+        "android.permission.READ_EXTERNAL_STORAGE","android.permission.MANAGE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES","android.permission.READ_MEDIA_VIDEO","android.permission.READ_MEDIA_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW","android.permission.WRITE_SETTINGS","android.permission.REQUEST_INSTALL_PACKAGES"
     ));
 
     @Override public void onCreate(Bundle state) {
@@ -93,7 +98,7 @@ public class MainActivity extends Activity {
         section("IMPORTANT LIMITS");
         card("Honest protection status","This version performs local permission, APK metadata, link-pattern and network checks. It does not provide always-on malware blocking, cloud reputation, a VPN, or guaranteed detection. Android limits one app's access to other apps' private data.");
         card("Subscription","Payment and subscription features are intentionally not included.");
-        root.addView(text("CYBER-SHIELD • Android MVP • Version 1.1",10,0xFF71849E,false));
+        root.addView(text("CYBER-SHIELD • Android security utility • Version 1.4.0",10,0xFF71849E,false));
     }
     private void setStatus(String s,String detail) { status.setText(s); summary.setText(detail); }
     private void saveHistory(String s) {
@@ -181,10 +186,10 @@ public class MainActivity extends Activity {
     }
 
     private void scanApps() {
-        status.setText("Scanning visible installed apps…"); results.removeAllViews();
+        status.setText("Scanning installed apps with launcher icons…"); results.removeAllViews();
         PackageManager pm=getPackageManager(); Intent q=new Intent(Intent.ACTION_MAIN,null); q.addCategory(Intent.CATEGORY_LAUNCHER);
         List<ResolveInfo> apps=pm.queryIntentActivities(q,0); Set<String> seen=new HashSet<>();
-        int checked=0, flagged=0;
+        int checked=0, flagged=0, unreadable=0;
         for(ResolveInfo ri:apps) {
             String pkg=ri.activityInfo.packageName; if(!seen.add(pkg)||pkg.equals(getPackageName()))continue; checked++;
             try {
@@ -209,12 +214,13 @@ public class MainActivity extends Activity {
                     card.addView(button("Review app permissions",()->openAppSettings(pkg)));
                     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.bottomMargin=7; results.addView(card,lp);
                 }
-            } catch(Exception ignored) {}
+            } catch(Exception ignored) { unreadable++; }
         }
-        if(flagged==0)results.addView(text("No selected sensitive permissions found in the visible app list.",12,0xFF7DDBB0,false));
+        if(flagged==0)results.addView(text("No selected sensitive permissions found in the launcher-visible app list.",12,0xFF7DDBB0,false));
+        if(unreadable>0)results.addView(text("Could not inspect "+unreadable+" app(s); Android package visibility or package state may restrict details.",11,0xFFFFC66D,false));
         else results.addView(text("A permission request is not proof of malware. Check whether the app's purpose justifies it.",11,MUTED,false));
-        setStatus("App permission scan complete",checked+" visible apps checked • "+flagged+" request selected sensitive permissions");
-        latestReport="CYBER-SHIELD APP PERMISSION REPORT\nApps checked: "+checked+"\nApps with selected sensitive permission requests: "+flagged+"\nReview flagged apps in Android Settings. A permission request is not proof of malware.";
+        setStatus("App permission scan complete",checked+" launcher-visible apps checked • "+flagged+" need permission review");
+        latestReport="CYBER-SHIELD APP PERMISSION REPORT\nLauncher-visible apps checked: "+checked+"\nApps with selected sensitive permission requests: "+flagged+"\nApps not inspected: "+unreadable+"\nAndroid package visibility limits this list; it is not a complete inventory. A permission request is not proof of malware.";
         saveHistory("Installed app permission scan: "+checked+" apps, "+flagged+" flagged for review");
     }
     private void pickApk() {
@@ -237,14 +243,21 @@ public class MainActivity extends Activity {
         File temp=null;
         try {
             temp=File.createTempFile("cyber-check-",".apk",getCacheDir());
+            long copied=0;
             try (InputStream in=getContentResolver().openInputStream(uri);
                  FileOutputStream out=new FileOutputStream(temp)) {
                 if (in == null) throw new IOException("Selected file could not be opened");
                 byte[] buf=new byte[8192]; int n;
-                while((n=in.read(buf))>0) out.write(buf,0,n);
+                while((n=in.read(buf))>0) {
+                    copied+=n;
+                    if(copied>250L*1024L*1024L) throw new IOException("APK exceeds the 250 MB inspection limit");
+                    out.write(buf,0,n);
+                }
             }
             String hash=sha256(temp); PackageManager pm=getPackageManager();
-            PackageInfo info=pm.getPackageArchiveInfo(temp.getAbsolutePath(),PackageManager.GET_PERMISSIONS);
+            int apkFlags=PackageManager.GET_PERMISSIONS;
+            apkFlags |= android.os.Build.VERSION.SDK_INT>=28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+            PackageInfo info=pm.getPackageArchiveInfo(temp.getAbsolutePath(),apkFlags);
             results.removeAllViews();
             results.addView(text("SHA-256: "+hash,11,0xFF7DDBB0,false));
             if(info==null) results.addView(text("Android could not read this file as a valid APK. Treat it as untrusted.",13,0xFFFFC66D,false));
@@ -257,7 +270,10 @@ public class MainActivity extends Activity {
                 boolean debug=(appFlags&ApplicationInfo.FLAG_DEBUGGABLE)!=0;
                 results.addView(text("Debuggable build: "+(debug?"Yes — review before installing":"No debug flag detected"),12,debug?0xFFFFC66D:0xFF7DDBB0,false));
                 results.addView(text("Requested permission count: "+(info.requestedPermissions==null?0:info.requestedPermissions.length),12,MUTED,false));
-                results.addView(text("Metadata and permissions only: this is not a malware signature scan and cannot prove the APK is safe.",11,MUTED,false));
+                String certificateHash=apkCertificateSha256(info);
+                results.addView(text("Signing certificate SHA-256: "+(certificateHash==null?"Not available":certificateHash),10,MUTED,false));
+                results.addView(text("A certificate fingerprint identifies the signer but does not establish that the signer is trusted.",11,MUTED,false));
+                results.addView(text("Metadata, permissions and signer fingerprint only: this is not a malware signature scan and cannot prove the APK is safe.",11,MUTED,false));
             }
             setStatus("APK file check complete","File: "+temp.length()/1024+" KB • SHA-256 calculated");
             latestReport="CYBER-SHIELD APK FILE REPORT\nPackage: "+(info==null?"Unrecognized APK":info.packageName)+"\nFile size: "+temp.length()+" bytes\nSHA-256: "+hash+"\nStatic metadata only, not malware detection.";
@@ -272,6 +288,23 @@ public class MainActivity extends Activity {
         }
         finally { if(temp!=null)temp.delete(); }
     }
+    private String apkCertificateSha256(PackageInfo info) {
+        try {
+            android.content.pm.Signature[] signatures=null;
+            if(android.os.Build.VERSION.SDK_INT>=28 && info.signingInfo!=null) {
+                signatures=info.signingInfo.getApkContentsSigners();
+            } else if(info.signatures!=null) {
+                signatures=info.signatures;
+            }
+            if(signatures==null || signatures.length==0)return null;
+            MessageDigest md=MessageDigest.getInstance("SHA-256");
+            byte[] digest=md.digest(signatures[0].toByteArray());
+            StringBuilder value=new StringBuilder();
+            for(byte b:digest)value.append(String.format(Locale.US,"%02X",b));
+            return value.toString();
+        } catch(Exception ignored) { return null; }
+    }
+
     private String sha256(File f)throws Exception {
         MessageDigest md=MessageDigest.getInstance("SHA-256"); InputStream in=new FileInputStream(f); byte[] b=new byte[8192]; int n;
         while((n=in.read(b))>0)md.update(b,0,n); in.close(); StringBuilder s=new StringBuilder();
