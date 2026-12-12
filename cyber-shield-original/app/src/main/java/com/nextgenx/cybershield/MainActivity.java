@@ -55,13 +55,13 @@ public class MainActivity extends Activity {
         // Stop any VPN filter left running by an older app version; the new setup uses Private DNS.
         try { stopService(new Intent(this,AdultFilterVpnService.class)); } catch(Exception ignored) {}
         getSharedPreferences("adult_filter",0).edit().putBoolean("enabled",false).apply();
-        if(android.os.Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7201);
-        }
         buildHome();
-        promptAdultFilterSetup();
     }
     private void showInstallWatcherInfo() {
+        if(android.os.Build.VERSION.SDK_INT>=33 &&
+            checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},7201);
+        }
         String latest="No new app install has been recorded yet.";
         String[] rows=getSharedPreferences("scan_history",0).getString("items","").split("\\n");
         for(String row:rows) if(row.contains("New app installed:")) { latest=row.substring(row.indexOf('|')+1); break; }
