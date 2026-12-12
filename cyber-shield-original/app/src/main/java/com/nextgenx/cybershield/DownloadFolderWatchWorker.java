@@ -43,7 +43,16 @@ public class DownloadFolderWatchWorker extends Worker {
             context.getSharedPreferences("folder_watch",0).edit()
                 .putStringSet("seen_hashes",seen).putInt("last_file_count",count[0])
                 .putLong("last_scan",System.currentTimeMillis()).apply();
-            if(!alerts.isEmpty()) postAlert(context,alerts);
+            if(!alerts.isEmpty()) {
+                postAlert(context,alerts);
+                android.content.SharedPreferences history=context.getSharedPreferences("scan_history",0);
+                String oldHistory=history.getString("items","");
+                String entry=System.currentTimeMillis()+"|Background folder review: "+alerts;
+                String[] rows=(entry+"\n"+oldHistory).split("\n");
+                StringBuilder saved=new StringBuilder();
+                for(int i=0;i<Math.min(100,rows.length);i++) if(!rows[i].trim().isEmpty()) saved.append(rows[i]).append("\n");
+                history.edit().putString("items",saved.toString()).apply();
+            }
         } catch(Exception ignored) {
             // Folder permission may have been revoked by Android or the owner.
         }
