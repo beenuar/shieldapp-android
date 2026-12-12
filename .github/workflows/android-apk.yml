@@ -1,8 +1,8 @@
 name: Android APK Build
 
+# Legacy root-project build retained for manual use only.
+# CYBER-SHIELD source lives in cyber-shield-original/.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -14,16 +14,13 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v3
-
       - name: Prepare build-only Google Services config
         run: |
           cat > app/google-services.json <<'JSON'
@@ -45,14 +42,12 @@ jobs:
             "configuration_version": "1"
           }
           JSON
-
       - name: Create temporary CI signing key
         run: |
           keytool -genkeypair -v -keystore release.keystore -alias ci-build \
             -keyalg RSA -keysize 2048 -validity 3650 \
             -storepass ci-password -keypass ci-password \
             -dname "CN=CI Build, OU=CI, O=Temporary, L=NA, S=NA, C=US"
-
       - name: Build release APK
         env:
           RELEASE_BUILD: "1"
@@ -63,7 +58,6 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew assembleRelease -x uploadCrashlyticsMappingFileRelease --stacktrace
-
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
