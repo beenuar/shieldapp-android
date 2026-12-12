@@ -8,7 +8,7 @@ final class FileSafetyAnalyzer {
 
     static boolean hasDisguisedExecutableExtension(String name) {
         String value=name==null?"":name.toLowerCase(Locale.US);
-        return value.matches(".*\\\\.(pdf|jpg|jpeg|png|txt|doc|docx)\\\\.(apk|exe|bat|cmd|scr|js|vbs|sh)$");
+        return value.matches(".*\\.(pdf|jpg|jpeg|png|txt|doc|docx)\\.(apk|exe|bat|cmd|scr|js|vbs|sh)$");
     }
 
     static boolean looksExecutableByName(String name) {
