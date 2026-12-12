@@ -66,7 +66,7 @@ public class InstalledAppReceiver extends BroadcastReceiver {
         String old = prefs.getString("items", "");
         String[] lines = (line + "\n" + old).split("\n");
         StringBuilder saved = new StringBuilder();
-        for (int i = 0; i < Math.min(8, lines.length); i++) {
+        for (int i = 0; i < Math.min(100, lines.length); i++) {
             if (!lines[i].trim().isEmpty()) saved.append(lines[i]).append("\n");
         }
         prefs.edit().putString("items", saved.toString()).apply();
