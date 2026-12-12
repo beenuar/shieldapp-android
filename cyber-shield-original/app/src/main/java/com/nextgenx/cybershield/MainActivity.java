@@ -312,8 +312,8 @@ public class MainActivity extends Activity {
         results.addView(text("PHONE SECURITY",14,INK,true));
         results.addView(text("Android "+android.os.Build.VERSION.RELEASE+" • security patch "+(patch==null||patch.isEmpty()?"not reported":patch),12,MUTED,false));
         results.addView(text("Screen lock: "+(lock?"enabled":"not detected"),12,lock?GREEN:0xFF8A6500,false));
-        if(!lock) results.addView(text("Action: set a PIN, password or strong screen lock in Android Settings.",12,0xFFFFC66D,false));
-        results.addView(text("SCAN COVERAGE",14,Color.WHITE,true));
+        if(!lock) results.addView(text("Action: set a PIN, password or strong screen lock in Android Settings.",12,0xFF8A6500,false));
+        results.addView(text("SCAN COVERAGE",14,INK,true));
         results.addView(text("Installed packages visible to Android were checked. Android does not permit a normal app to inspect other apps’ private data, all protected system files, or every browser activity. Shared files are checked only in folders you explicitly select.",11,MUTED,false));
         results.addView(text("A high-risk pattern is not a confirmed malware verdict. No verified malware-signature database is connected in this build.",11,MUTED,false));
         latestReport += "\n\nDEVICE SECURITY\nAndroid: "+android.os.Build.VERSION.RELEASE+" / API "+android.os.Build.VERSION.SDK_INT+"\nSecurity patch: "+(patch==null?"Not reported":patch)+"\nSecure screen lock: "+(lock?"Enabled":"Not detected")+"\n\nSCAN COVERAGE\nInstalled packages visible to Android were checked. Private app data and protected system areas are restricted by Android. Shared files are checked only when a folder is selected. Results show only indicators detected by the checks performed; a clean result is not a guarantee that every possible threat is absent.";
@@ -363,17 +363,17 @@ public class MainActivity extends Activity {
         android.app.KeyguardManager km=(android.app.KeyguardManager)getSystemService(KEYGUARD_SERVICE);
         boolean lock=km!=null && km.isDeviceSecure();
         String patch=android.os.Build.VERSION.SECURITY_PATCH;
-        results.addView(text("Android version: "+android.os.Build.VERSION.RELEASE+" (API "+android.os.Build.VERSION.SDK_INT+")",13,Color.WHITE,false));
-        results.addView(text("Security patch: "+(patch==null||patch.isEmpty()?"Not reported":patch),13,Color.WHITE,false));
-        results.addView(text("Secure screen lock: "+(lock?"Enabled":"Not detected"),13,lock?0xFF7DDBB0:0xFFFFC66D,false));
-        if(!lock) results.addView(text("Recommendation: enable a PIN, password or strong pattern in Android Settings.",12,0xFFFFC66D,false));
+        results.addView(text("Android version: "+android.os.Build.VERSION.RELEASE+" (API "+android.os.Build.VERSION.SDK_INT+")",13,INK,false));
+        results.addView(text("Security patch: "+(patch==null||patch.isEmpty()?"Not reported":patch),13,INK,false));
+        results.addView(text("Secure screen lock: "+(lock?"Enabled":"Not detected"),13,lock?GREEN:0xFF8A6500,false));
+        if(!lock) results.addView(text("Recommendation: enable a PIN, password or strong pattern in Android Settings.",12,0xFF8A6500,false));
         if(patch!=null && !patch.isEmpty()) {
             try {
                 java.text.SimpleDateFormat f=new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US);
                 java.util.Date d=f.parse(patch);
                 long days=(System.currentTimeMillis()-d.getTime())/86400000L;
-                results.addView(text("Patch age: approximately "+Math.max(0,days)+" days",12,days>180?0xFFFFC66D:MUTED,false));
-                if(days>180) results.addView(text("Your device may need a system update. Check Android Settings → System update.",12,0xFFFFC66D,false));
+                results.addView(text("Patch age: approximately "+Math.max(0,days)+" days",12,days>180?0xFF8A6500:MUTED,false));
+                if(days>180) results.addView(text("Your device may need a system update. Check Android Settings → System update.",12,0xFF8A6500,false));
             } catch(Exception ignored) {}
         }
         results.addView(text("Basic device posture only. This does not verify boot integrity, root status, firmware authenticity or all device vulnerabilities.",11,MUTED,false));
@@ -510,13 +510,13 @@ public class MainActivity extends Activity {
             } catch(Exception ignored) { unreadable++; }
         }
 
-        results.addView(text("INSTALLED APP REVIEW",14,Color.WHITE,true));
-        results.addView(text("Installed apps checked: "+checked,13,Color.WHITE,false));
+        results.addView(text("INSTALLED APP REVIEW",14,INK,true));
+        results.addView(text("Installed apps checked: "+checked,13,INK,false));
         results.addView(text("System apps included: "+systemApps,12,MUTED,false));
         results.addView(text("Permission entries reviewed: "+permissionEntriesReviewed,12,MUTED,false));
         if(unreadable>0)
             results.addView(text("Apps with incomplete metadata: "+unreadable,12,MUTED,false));
-        results.addView(text("No confirmed high-severity threat was identified by the metadata checks performed.",13,0xFF7DDBB0,true));
+        results.addView(text("No confirmed high-severity threat was identified by the metadata checks performed.",13,GREEN,true));
         results.addView(text("A permission request or app name alone is never treated as proof of malware. A verified malware-signature/reputation feed is not connected in this build.",11,MUTED,false));
 
         latestReport="CYBER-SHIELD DEVICE SAFETY REPORT\\nDate: "+
@@ -635,12 +635,12 @@ public class MainActivity extends Activity {
             byte[] head=new byte[8]; int read=0;
             try(InputStream in=new FileInputStream(temp)){read=in.read(head);}
             String signature=FileSafetyAnalyzer.classifyHeader(head,read);
-            results.addView(text("FILE: "+displayName,14,Color.WHITE,true));
+            results.addView(text("FILE: "+displayName,14,INK,true));
             results.addView(text("Size: "+copied+" bytes",12,MUTED,false));
-            results.addView(text("SHA-256: "+hash,11,0xFF7DDBB0,false));
+            results.addView(text("SHA-256: "+hash,11,GREEN,false));
             results.addView(text("Detected header: "+signature,12,MUTED,false));
             if(doubleExtension) results.addView(text("HIGH RISK PATTERN: double extension disguises an executable-type file.",13,RED,true));
-            else if(executable) results.addView(text("CAUTION: executable or script-like file. Only open it if you trust its source.",13,0xFFFFC66D,true));
+            else if(executable) results.addView(text("CAUTION: executable or script-like file. Only open it if you trust its source.",13,0xFF8A6500,true));
             else results.addView(text("No obvious executable filename extension detected. This does not establish that the file is safe.",12,MUTED,false));
             results.addView(text("This check uses filename patterns, file header and hash only. It does not run a malware signature engine or inspect every file format.",11,MUTED,false));
             latestReport="CYBER-SHIELD FILE CHECK REPORT\nName: "+displayName+"\nSize: "+copied+" bytes\nSHA-256: "+hash+"\nHeader: "+signature+"\nDouble extension pattern: "+doubleExtension+"\nExecutable-like filename: "+executable+"\nHeuristic only; not a malware verdict.";
@@ -650,7 +650,7 @@ public class MainActivity extends Activity {
             String reason=e.getMessage()==null?"unknown file error":e.getMessage();
             latestReport="CYBER-SHIELD FILE CHECK REPORT\nInspection failed: "+reason;
             setStatus("File check failed",reason);
-            results.addView(text("Could not inspect file: "+reason,12,0xFFFFC66D,false));
+            results.addView(text("Could not inspect file: "+reason,12,0xFF8A6500,false));
             saveHistory("File inspection failed");
         } finally { if(temp!=null)temp.delete(); }
     }
@@ -687,15 +687,15 @@ public class MainActivity extends Activity {
             PackageInfo info=pm.getPackageArchiveInfo(temp.getAbsolutePath(),apkFlags);
             int riskSignals=0;
             List<String> findings=new ArrayList<>();
-            results.addView(text("FILE: "+displayName,15,Color.WHITE,true));
+            results.addView(text("FILE: "+displayName,15,INK,true));
             results.addView(text("Size: "+copied+" bytes",12,MUTED,false));
-            results.addView(text("SHA-256: "+hash,10,0xFF7DDBB0,false));
+            results.addView(text("SHA-256: "+hash,10,GREEN,false));
             if(info==null) {
                 riskSignals++;
                 findings.add("Android could not parse this file as a valid APK.");
-                results.addView(text("HIGH RISK: Android could not read this as a valid APK.",14,0xFFFF8A8A,true));
+                results.addView(text("HIGH RISK: Android could not read this as a valid APK.",14,RED,true));
             } else {
-                results.addView(text("Package: "+info.packageName+"\nVersion: "+(info.versionName==null?"Unknown":info.versionName),13,Color.WHITE,false));
+                results.addView(text("Package: "+info.packageName+"\nVersion: "+(info.versionName==null?"Unknown":info.versionName),13,INK,false));
                 List<String> found=new ArrayList<>();
                 if(info.requestedPermissions!=null) for(String permission:info.requestedPermissions) {
                     if(sensitive.contains(permission)) found.add(permission.substring(permission.lastIndexOf('.')+1).replace('_',' ').toLowerCase(Locale.US));
@@ -703,20 +703,20 @@ public class MainActivity extends Activity {
                 if(!found.isEmpty()) {
                     riskSignals++;
                     findings.add("Sensitive permission requests: "+joinStrings(found,", "));
-                    results.addView(text("REVIEW: Sensitive permission requests: "+joinStrings(found,", "),12,0xFFFFC66D,false));
+                    results.addView(text("REVIEW: Sensitive permission requests: "+joinStrings(found,", "),12,0xFF8A6500,false));
                 } else {
-                    results.addView(text("No selected sensitive permissions detected.",12,0xFF7DDBB0,false));
+                    results.addView(text("No selected sensitive permissions detected.",12,GREEN,false));
                 }
                 boolean debug=info.applicationInfo!=null && (info.applicationInfo.flags&ApplicationInfo.FLAG_DEBUGGABLE)!=0;
                 if(debug) { riskSignals++; findings.add("APK is marked debuggable."); }
-                results.addView(text("Debuggable build: "+(debug?"Yes — review before installing":"No debug flag detected"),12,debug?0xFFFFC66D:0xFF7DDBB0,false));
+                results.addView(text("Debuggable build: "+(debug?"Yes — review before installing":"No debug flag detected"),12,debug?0xFF8A6500:GREEN,false));
                 String cert=apkCertificateSha256(info);
                 if(cert==null) { riskSignals++; findings.add("Signing certificate fingerprint unavailable."); }
                 results.addView(text("Signing certificate SHA-256: "+(cert==null?"Not available":cert),10,MUTED,false));
                 results.addView(text("A signer fingerprint identifies the signing certificate; it does not prove that the publisher is trustworthy.",11,MUTED,false));
             }
             boolean review=riskSignals>0;
-            results.addView(text(review?"RESULT: REVIEW RECOMMENDED":"RESULT: No selected warning indicators found",15,review?0xFFFFC66D:0xFF7DDBB0,true));
+            results.addView(text(review?"RESULT: REVIEW RECOMMENDED":"RESULT: No selected warning indicators found",15,review?0xFF8A6500:GREEN,true));
             results.addView(text("Important: these are static checks only. No antivirus signature database or cloud reputation service is used. A clean result does not guarantee the APK is safe.",11,MUTED,false));
             latestReport="CYBER-SHIELD APK SAFETY REPORT\nDate: "+new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.US).format(new java.util.Date())+
                 "\nFile: "+displayName+"\nSize: "+copied+" bytes\nSHA-256: "+hash+
@@ -732,7 +732,7 @@ public class MainActivity extends Activity {
             latestReport="CYBER-SHIELD APK SAFETY REPORT\nInspection failed: "+reason;
             setStatus("APK scan failed",reason);
             results.removeAllViews();
-            results.addView(text("Could not scan APK: "+reason,13,0xFFFF8A8A,true));
+            results.addView(text("Could not scan APK: "+reason,13,RED,true));
             saveHistory("APK scan failed");
         } finally { if(temp!=null)temp.delete(); }
     }
@@ -768,8 +768,8 @@ public class MainActivity extends Activity {
         String u=raw==null?"":raw.trim(); results.removeAllViews();
         List<String> warnings=UrlSafetyAnalyzer.analyze(u);
         results.addView(text(source+": "+u,12,INK,true));
-        if(warnings.isEmpty())results.addView(text("No basic warning pattern detected. This does NOT mean the website is safe.",13,0xFFFFC66D,false));
-        else for(String w:warnings)results.addView(text("⚠ "+w,12,0xFFFFC66D,false));
+        if(warnings.isEmpty())results.addView(text("No basic warning pattern detected. This does NOT mean the website is safe.",13,0xFF8A6500,false));
+        else for(String w:warnings)results.addView(text("⚠ "+w,12,0xFF8A6500,false));
         results.addView(text("Never enter passwords, OTPs or payment details on a link received unexpectedly. This check is offline and cannot confirm site reputation.",11,MUTED,false));
         setStatus("Link check finished",warnings.size()+" warning pattern(s) found • no live reputation lookup");
         latestReport="CYBER-SHIELD LINK CHECK\n"+source+": "+u+"\nWarnings: "+(warnings.isEmpty()?"No basic warning pattern detected":joinStrings(warnings,"; "))+"\nOffline heuristic only; no reputation lookup.";
@@ -783,7 +783,7 @@ public class MainActivity extends Activity {
         results.removeAllViews(); ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
         Network n=cm.getActiveNetwork(); NetworkCapabilities c=n==null?null:cm.getNetworkCapabilities(n);
         if(c==null) {
-            results.addView(text("No active network connection detected.",13,0xFFFFC66D,false));
+            results.addView(text("No active network connection detected.",13,0xFF8A6500,false));
             setStatus("Network check complete","Device appears offline.");
             latestReport="CYBER-SHIELD NETWORK CHECK\nConnection: Offline\nNo active network was reported by Android.";
             saveHistory("Network check: offline");
@@ -792,8 +792,8 @@ public class MainActivity extends Activity {
         boolean wifi=c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
         boolean cell=c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR);
         boolean vpn=c.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
-        results.addView(text("Connection: "+(wifi?"Wi-Fi":cell?"Mobile data":vpn?"VPN":"Other network"),14,Color.WHITE,true));
-        results.addView(text("VPN transport: "+(vpn?"Detected":"Not detected"),12,vpn?0xFF7DDBB0:0xFFFFC66D,false));
+        results.addView(text("Connection: "+(wifi?"Wi-Fi":cell?"Mobile data":vpn?"VPN":"Other network"),14,INK,true));
+        results.addView(text("VPN transport: "+(vpn?"Detected":"Not detected"),12,vpn?GREEN:0xFF8A6500,false));
         results.addView(text("Internet capability: "+c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),12,MUTED,false));
         results.addView(text("Android does not expose Wi-Fi password/encryption details to ordinary apps on many versions. This check cannot certify the router or network as safe.",11,MUTED,false));
         setStatus("Network check complete",wifi?"Wi-Fi connection detected":cell?"Mobile data connection detected":"Network connection detected");
