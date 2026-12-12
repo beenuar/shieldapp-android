@@ -2,13 +2,13 @@ plugins { id 'com.android.application' }
 
 android {
     namespace 'com.nextgenx.cybershield'
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         applicationId 'com.nextgenx.cybershield'
         minSdk 23
-        targetSdk 35
-        versionCode 2
-        versionName '1.1.0'
+        targetSdk 36
+        versionCode 3
+        versionName '1.2.0'
     }
 }
 
