@@ -411,7 +411,7 @@ public class MainActivity extends Activity {
                 if(pi.applicationInfo!=null) pm.getApplicationLabel(pi.applicationInfo);
                 if(android.os.Build.VERSION.SDK_INT>=28 && pi.signingInfo!=null)
                     pi.signingInfo.getApkContentsSigners();
-                else if(pi.signatures!=null) pi.signatures.length;
+                // Legacy signing metadata is not needed for this inventory-only review.
             } catch(Exception ignored) { unreadable++; }
         }
 
