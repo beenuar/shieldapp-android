@@ -11,7 +11,7 @@
         </intent>
     </queries>
     <application
-        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:theme="@style/AppTheme"
         android:label="CYBER-SHIELD"
         android:icon="@drawable/ic_launcher"
         android:usesCleartextTraffic="false"
