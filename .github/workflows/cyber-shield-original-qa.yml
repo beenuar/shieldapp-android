@@ -1,4 +1,4 @@
-name: CYBER-SHIELD Original QA v1.7.0
+name: CYBER-SHIELD Original QA v1.8.0
 
 on:
   push:
@@ -45,7 +45,7 @@ jobs:
       - name: Upload build APK
         uses: actions/upload-artifact@v4
         with:
-          name: CYBER-SHIELD-v1.7.0-debug-apk
+          name: CYBER-SHIELD-v1.8.0-debug-apk
           path: cyber-shield-original/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
 

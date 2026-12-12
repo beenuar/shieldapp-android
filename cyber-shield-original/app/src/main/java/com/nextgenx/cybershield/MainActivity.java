@@ -53,6 +53,7 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7201);
         }
         buildHome();
+        promptAdultFilterSetup();
     }
     private GradientDrawable bg(int color,int radius) { GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(radius); return d; }
     private String joinStrings(Iterable<String> values,String delimiter) {
@@ -94,36 +95,38 @@ public class MainActivity extends Activity {
         shell.addView(page,new LinearLayout.LayoutParams(-1,0,1f));
 
         root.addView(text("◈  CYBER-SHIELD",25,Color.WHITE,true));
-        root.addView(text("Simple APK safety checker",14,MUTED,false));
+        root.addView(text("One-tap phone safety and family content protection",14,MUTED,false));
         gap(24);
         LinearLayout hero=new LinearLayout(this);
         hero.setOrientation(1);
         hero.setPadding(20,22,20,22);
         hero.setBackground(bg(PANEL,20));
         hero.addView(text("🛡",40,Color.WHITE,true));
-        hero.addView(text("Check suspicious APK files",20,Color.WHITE,true));
-        hero.addView(text("Choose an APK installer. CYBER-SHIELD checks its Android metadata, requested permissions, signing certificate and file hash.",13,MUTED,false));
+        hero.addView(text("Your phone. One simple safety check.",20,Color.WHITE,true));
+        hero.addView(text("Checks installed apps and key Android security settings in one place. Only high-risk patterns are shown as findings.",13,MUTED,false));
         root.addView(hero);
 
         gap(18);
-        Button scan=button("SCAN MY DEVICE",this::pickApk);
+        Button scan=button("SCAN MY DEVICE",this::runScamDeviceScan);
         scan.setTextSize(18);
         scan.setTypeface(null,Typeface.BOLD);
         scan.setPadding(12,18,12,18);
         root.addView(scan,new LinearLayout.LayoutParams(-1,-2));
 
         gap(10);
-        addButton("Choose Downloads folder for new APK checks",this::pickWatchFolder);
+        addButton("Adult-content blocking: "+(getSharedPreferences("adult_filter",0).getBoolean("enabled",false)?"ON — manage":"OFF — turn on"),this::toggleAdultFilter);
+        root.addView(text("Blocking needs your approval. Android may allow encrypted DNS, another VPN or direct-IP access to bypass DNS filtering.",11,MUTED,false));
+        addButton("Choose a folder for extra APK checks",this::pickWatchFolder);
         String watched=getSharedPreferences("folder_watch",0).getString("tree_name",null);
         if(watched!=null) {
             root.addView(text("Folder monitoring: "+watched+" (Android may defer periodic checks)",11,MUTED,false));
             addButton("Turn off folder monitoring",this::stopFolderWatch);
         }
 
-        section("LATEST APK SCAN RESULT");
+        section("LATEST DEVICE SCAN RESULT");
         status=text("Ready to scan",15,Color.WHITE,true);
         root.addView(status);
-        summary=text("No APK has been checked yet. Tap SCAN MY DEVICE to choose an installer file.",13,MUTED,false);
+        summary=text("Ready. Tap the large button to check your phone.",13,MUTED,false);
         root.addView(summary);
         results=new LinearLayout(this);
         results.setOrientation(1);
@@ -145,7 +148,7 @@ public class MainActivity extends Activity {
         root.addView(clear);
 
         gap(12);
-        root.addView(text("Privacy: APK checks run locally. This tool uses basic static indicators and is not a certified malware scanner. Android only allows folder checks after you select a folder.",11,MUTED,false));
+        root.addView(text("Privacy: checks run on this phone. Android does not let ordinary apps inspect every private app file or protected system area. No scan can promise 100% malware detection.",11,MUTED,false));
         setContentView(shell);
     }
 
@@ -179,8 +182,35 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void promptAdultFilterSetup() {
+        android.content.SharedPreferences p=getSharedPreferences("adult_filter",0);
+        if(p.getBoolean("setup_prompted",false)) return;
+        p.edit().putBoolean("setup_prompted",true).apply();
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Turn on adult-content blocking?")
+            .setMessage("CYBER-SHIELD can use an Android VPN permission to filter many known adult domains. This is DNS-based protection, not an unbreakable block. Review the Android permission before enabling it.")
+            .setNegativeButton("Not now",null)
+            .setPositiveButton("Enable protection",(d,w)->toggleAdultFilter())
+            .show();
+    }
+
     private void runScamDeviceScan() {
-        pickApk();
+        status.setText("Checking your phone…");
+        summary.setText("Please wait while installed apps and Android security settings are reviewed.");
+        results.removeAllViews();
+        scanApps();
+        android.app.KeyguardManager km=(android.app.KeyguardManager)getSystemService(KEYGUARD_SERVICE);
+        boolean lock=km!=null && km.isDeviceSecure();
+        String patch=android.os.Build.VERSION.SECURITY_PATCH;
+        results.addView(text("PHONE SECURITY",14,Color.WHITE,true));
+        results.addView(text("Android "+android.os.Build.VERSION.RELEASE+" • security patch "+(patch==null||patch.isEmpty()?"not reported":patch),12,MUTED,false));
+        results.addView(text("Screen lock: "+(lock?"enabled":"not detected"),12,lock?0xFF7DDBB0:0xFFFFC66D,false));
+        if(!lock) results.addView(text("Action: set a PIN, password or strong screen lock in Android Settings.",12,0xFFFFC66D,false));
+        results.addView(text("SCAN COVERAGE",14,Color.WHITE,true));
+        results.addView(text("Installed packages visible to Android were checked. Android does not permit a normal app to inspect other apps’ private data, all protected system files, or every browser activity. Shared files are checked only in folders you explicitly select.",11,MUTED,false));
+        results.addView(text("A high-risk pattern is not a confirmed malware verdict. No verified malware-signature database is connected in this build.",11,MUTED,false));
+        latestReport += "\n\nDEVICE SECURITY\nAndroid: "+android.os.Build.VERSION.RELEASE+" / API "+android.os.Build.VERSION.SDK_INT+"\nSecurity patch: "+(patch==null?"Not reported":patch)+"\nSecure screen lock: "+(lock?"Enabled":"Not detected")+"\n\nSCAN COVERAGE\nInstalled packages visible to Android checked. Private app data and protected system areas are not accessible to ordinary apps. User-selected folders only are eligible for extra file checks.\nNo verified malware-signature database is connected; this report records high-risk patterns, not confirmed malware.";
+        setStatus("Device scan complete",lock?"Installed apps and key device settings checked. Review any high-risk findings below.":"Scan complete. Review the screen-lock recommendation and any findings below.");
     }
 
     private void setStatus(String s,String detail) { status.setText(s); summary.setText(detail); }
@@ -349,52 +379,40 @@ public class MainActivity extends Activity {
     }
 
     private void scanApps() {
-        status.setText("Scanning installed apps…"); results.removeAllViews();
         PackageManager pm=getPackageManager();
         List<PackageInfo> apps;
-        if(android.os.Build.VERSION.SDK_INT>=33) {
-            apps=pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS));
-        } else {
-            apps=pm.getInstalledPackages(PackageManager.GET_PERMISSIONS);
-        }
+        if(android.os.Build.VERSION.SDK_INT>=33) apps=pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS));
+        else apps=pm.getInstalledPackages(PackageManager.GET_PERMISSIONS);
+        int checked=0,highRisk=0,unreadable=0,systemApps=0;
         StringBuilder findings=new StringBuilder();
-        int checked=0, flagged=0, unreadable=0, systemApps=0;
         for(PackageInfo pi:apps) {
             if(pi.packageName.equals(getPackageName())) continue;
             checked++;
             try {
                 if(pi.applicationInfo!=null && (pi.applicationInfo.flags&ApplicationInfo.FLAG_SYSTEM)!=0) systemApps++;
-                List<String> found=new ArrayList<>();
-                List<String> granted=new ArrayList<>();
-                if(pi.requestedPermissions!=null) for(int ix=0;ix<pi.requestedPermissions.length;ix++) {
-                    String permission=pi.requestedPermissions[ix];
-                    if(sensitive.contains(permission)) {
-                        String label=permission.substring(permission.lastIndexOf('.')+1).replace('_',' ').toLowerCase(Locale.US);
-                        found.add(label);
-                        if(pi.requestedPermissionsFlags!=null && ix<pi.requestedPermissionsFlags.length &&
-                           (pi.requestedPermissionsFlags[ix]&PackageInfo.REQUESTED_PERMISSION_GRANTED)!=0) granted.add(label);
-                    }
+                boolean installUnknown=false,overlay=false,accessibility=false;
+                if(pi.requestedPermissions!=null) for(String permission:pi.requestedPermissions) {
+                    if("android.permission.REQUEST_INSTALL_PACKAGES".equals(permission)) installUnknown=true;
+                    if("android.permission.SYSTEM_ALERT_WINDOW".equals(permission)) overlay=true;
+                    if("android.permission.BIND_ACCESSIBILITY_SERVICE".equals(permission)) accessibility=true;
                 }
-                if(!found.isEmpty()) {
-                    flagged++;
+                if(installUnknown && overlay && accessibility) {
+                    highRisk++;
                     String appName=pi.applicationInfo==null?pi.packageName:pm.getApplicationLabel(pi.applicationInfo).toString();
-                    LinearLayout item=new LinearLayout(this); item.setOrientation(1); item.setPadding(11,9,11,9); item.setBackground(bg(0xFF2A2630,12));
-                    item.addView(text("⚠ "+appName,13,0xFFFFC66D,true));
-                    item.addView(text("Sensitive requested: "+joinStrings(found,", "),11,MUTED,false));
-                    item.addView(text("Currently granted: "+(granted.isEmpty()?"None reported":joinStrings(granted,", ")),11,granted.isEmpty()?0xFF7DDBB0:0xFFFFC66D,false));
-                    item.addView(button("Review app permissions",()->openAppSettings(pi.packageName)));
-                    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.bottomMargin=7; results.addView(item,lp);
-                    findings.append("\n- ").append(appName).append(" [").append(pi.packageName).append("]\n  Requested: ").append(joinStrings(found,", ")).append("\n  Granted: ").append(granted.isEmpty()?"None reported":joinStrings(granted,", "));
+                    LinearLayout item=new LinearLayout(this); item.setOrientation(1); item.setPadding(12,10,12,10); item.setBackground(bg(0xFF38252B,12));
+                    item.addView(text("HIGH-RISK PERMISSION COMBINATION",13,0xFFFF8A8A,true));
+                    item.addView(text(appName,14,Color.WHITE,true));
+                    item.addView(text("Can request app installs, draw over other apps and request accessibility access. This can be legitimate, but deserves a manual check.",11,MUTED,false));
+                    item.addView(button("Review app",()->openAppSettings(pi.packageName)));
+                    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.bottomMargin=8; results.addView(item,lp);
+                    findings.append("\n- ").append(appName).append(" [").append(pi.packageName).append("]: install packages + overlay + accessibility permission combination.");
                 }
             } catch(Exception ignored) { unreadable++; }
         }
-        if(flagged==0)results.addView(text("No selected sensitive permission requests found.",12,0xFF7DDBB0,false));
-        if(unreadable>0)results.addView(text("Could not inspect "+unreadable+" app(s).",11,0xFFFFC66D,false));
-        results.addView(text("Reviewed all packages Android made visible to this security app. System apps included: "+systemApps+". A permission request is not proof of malware.",11,MUTED,false));
-        setStatus("App permission scan complete",checked+" installed packages checked • "+flagged+" need permission review");
-        latestReport="CYBER-SHIELD APP PERMISSION REPORT\nInstalled packages checked: "+checked+"\nSystem packages included: "+systemApps+"\nApps with selected sensitive permission requests: "+flagged+"\nApps not inspected: "+unreadable+
-            "\nFINDINGS:"+findings+"\n\nPackage visibility depends on Android and declared QUERY_ALL_PACKAGES permission. A permission request is not proof of malware.";
-        saveHistory("Installed app permission scan: "+checked+" packages, "+flagged+" flagged for review");
+        if(highRisk==0) results.addView(text("No high-risk permission combinations were identified in the visible installed-app list.",13,0xFF7DDBB0,false));
+        results.addView(text("Apps checked: "+checked+" • system apps included: "+systemApps+" • apps needing manual review: "+highRisk+(unreadable>0?" • unreadable: "+unreadable:""),11,MUTED,false));
+        latestReport="CYBER-SHIELD DEVICE SAFETY REPORT\nDate: "+new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.US).format(new java.util.Date())+"\nInstalled packages checked: "+checked+"\nSystem packages included: "+systemApps+"\nHigh-risk permission combinations: "+highRisk+"\nPackages not fully inspected: "+unreadable+"\nFINDINGS:"+ (findings.length()==0?"\nNone detected by this limited check.":findings.toString())+"\n\nA permission combination is a review signal, not proof of malware. This build has no verified malware signature/reputation database.";
+        saveHistory("Device scan: "+checked+" apps checked, "+highRisk+" high-risk pattern(s)");
     }
     private void pickApk() {
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT); i.setType("application/vnd.android.package-archive"); i.addCategory(Intent.CATEGORY_OPENABLE);
