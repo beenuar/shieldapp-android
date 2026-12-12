@@ -31,7 +31,7 @@ public class MainActivity extends Activity {
     private static final int PICK_FILE = 4103;
     private static final int PICK_FOLDER = 4104;
     private static final int SAVE_PDF = 4105;
-    private String pendingPdfPath;
+    private String pendingPdfPath;\n    private static final int VAULT_UNLOCK_REQUEST=7402;
     private final int BG=0xFFFFFBF0, PANEL=0xFFFFFFFF, BLUE=0xFFFFC928, MUTED=0xFF62666F;
     private final int INK=0xFF252525, BORDER=0xFFFFE39A, SOFT=0xFFFFF4CC, GREEN=0xFF18794E, RED=0xFFB42318;
     private final Set<String> sensitive = new HashSet<>(Arrays.asList(
@@ -276,72 +276,339 @@ public class MainActivity extends Activity {
         shell.setOrientation(LinearLayout.VERTICAL); shell.setBackgroundColor(BG);
         page=new ScrollView(this); page.setFillViewport(true);
         root=new LinearLayout(this); root.setOrientation(1);
-        root.setPadding(dp(18),dp(22),dp(18),dp(28)); root.setBackgroundColor(BG);
+        root.setPadding(dp(18),dp(14),dp(18),dp(24)); root.setBackgroundColor(BG);
         page.addView(root,new ScrollView.LayoutParams(-1,-2));
         shell.addView(page,new LinearLayout.LayoutParams(-1,0,1f));
 
+        LinearLayout header=new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout brand=new LinearLayout(this); brand.setOrientation(1);
-        brand.addView(text("◈  CYBER-SHIELD",25,INK,true));
-        brand.addView(text("Automatic phone safety • Clear alerts",14,MUTED,false));
-        root.addView(brand);
+        brand.addView(text("◈  CYBER-SHIELD",23,INK,true));
+        brand.addView(text("Phone protection",12,MUTED,false));
+        header.addView(brand,new LinearLayout.LayoutParams(0,-2,1f));
+        TextView menu=text("☰",27,INK,true);
+        menu.setGravity(Gravity.CENTER);
+        menu.setBackground(bg(PANEL,14));
+        menu.setPadding(dp(14),dp(8),dp(14),dp(8));
+        menu.setOnClickListener(this::showMainMenu);
+        header.addView(menu,new LinearLayout.LayoutParams(-2,-2));
+        root.addView(header);
         gap(18);
 
         boolean live=getSharedPreferences("live_protection",0).getBoolean("enabled",true);
         LinearLayout hero=new LinearLayout(this); hero.setOrientation(1);
-        hero.setPadding(dp(18),dp(18),dp(18),dp(18)); hero.setBackground(bg(SOFT,20));
-        hero.addView(text(live?"🛡  LIVE PROTECTION":"🛡  PROTECTION PAUSED",19,INK,true));
-        hero.addView(text(live
-            ? "CYBER-SHIELD is monitoring Android-visible app permission changes, new app installs and network safety signals in the background."
-            : "Background monitoring is paused. Turn it on to receive supported security alerts.",13,INK,false));
+        hero.setPadding(dp(17),dp(16),dp(17),dp(16)); hero.setBackground(bg(SOFT,18));
+        hero.addView(text(live?"🛡  PROTECTION ON":"🛡  PROTECTION PAUSED",18,INK,true));
+        hero.addView(text(live?"Your phone's supported security signals are being monitored."
+            :"Turn on live protection to receive supported security alerts.",13,INK,false));
         root.addView(hero);
         gap(12);
 
         Button scan=button("SCAN MY DEVICE",this::runScamDeviceScan);
-        scan.setTextSize(18); scan.setMinHeight(dp(64));
-        scan.setBackground(bg(BLUE,18));
+        scan.setTextSize(18); scan.setMinHeight(dp(62)); scan.setBackground(bg(BLUE,18));
         root.addView(scan,new LinearLayout.LayoutParams(-1,-2));
-        root.addView(text("Background protection continues automatically; this button runs a full on-demand device review.",11,MUTED,false));
-        root.addView(text("A persistent Android notification stays visible while live protection runs.",11,MUTED,false));
+        gap(12);
 
-        section("LINK & QR PROTECTION");
-        card("Automatic link review",
-            "Set CYBER-SHIELD as Android's default browser/link handler once. Supported QR scanners and apps that send HTTP/HTTPS links through Android will be checked before opening. Links opened inside another app's private webview cannot be intercepted.");
-        addButton("Enable link protection",this::requestDefaultLinkProtection);
-
-        section("ADULT-SITE FILTERING");
-        card("Optional Private DNS protection",
-            "Blocks many known adult website domains across Wi-Fi and mobile data after you confirm Android's Private DNS setting. It cannot detect or close every explicit image inside an otherwise allowed website or another app.");
-        addButton("Set up adult-site filtering",this::toggleAdultFilter);
-
-        section("LIVE SECURITY REPORT");
-        status=text(live?"Live protection is enabled":"Live protection is paused",16,INK,true);
-        root.addView(status);
-        summary=text("New high-confidence signals and supported activity alerts are added to history automatically.",13,MUTED,false);
-        root.addView(summary);
-        results=new LinearLayout(this); results.setOrientation(1); root.addView(results);
-        results.addView(text("Latest report: "+latestReport,12,MUTED,false));
-        gap(8);
-        addButton("Share latest security report",this::shareReport);
-
-        section("RECENT ACTIVITY");
-        history=new LinearLayout(this); history.setOrientation(1); root.addView(history);
-        showHistory();
-        TextView clear=text("Clear activity history",13,0xFF8A6500,true);
-        clear.setPadding(dp(4),dp(12),dp(4),dp(12));
-        clear.setOnClickListener(v->confirmClearHistory()); root.addView(clear);
-
-        gap(14);
-        card("Protection limits",
-            "Android does not let ordinary apps inspect every other app's private screens, internal browser pages, protected files or every image being viewed. CYBER-SHIELD cannot silently close content inside unrelated apps. It blocks supported risky links before hand-off and alerts on signals Android exposes. A clean check is not a guarantee.");
+        int score=calculateCyberRiskScore();
+        LinearLayout scoreCard=new LinearLayout(this); scoreCard.setOrientation(1);
+        scoreCard.setPadding(dp(16),dp(14),dp(16),dp(14));
+        GradientDrawable scoreBg=bg(PANEL,16); scoreBg.setStroke(dp(1),BORDER); scoreCard.setBackground(scoreBg);
+        LinearLayout scoreRow=new LinearLayout(this); scoreRow.setGravity(Gravity.CENTER_VERTICAL);
+        scoreRow.addView(text("CYBER RISK SCORE",13,MUTED,true),new LinearLayout.LayoutParams(0,-2,1f));
+        scoreRow.addView(text(score+"/100",23,score>=80?GREEN:score>=55?0xFF9A6700:RED,true));
+        scoreCard.addView(scoreRow);
+        scoreCard.addView(text("A device-readiness estimate from checks CYBER-SHIELD can access — not a malware verdict.",11,MUTED,false));
+        root.addView(scoreCard);
         setContentView(shell);
         if(android.os.Build.VERSION.SDK_INT>=30) {
             page.setOnApplyWindowInsetsListener((view,insets) -> {
                 android.graphics.Insets bars=insets.getInsets(android.view.WindowInsets.Type.systemBars());
-                root.setPadding(dp(18),dp(22)+bars.top,dp(18),dp(28)+bars.bottom);
+                root.setPadding(dp(18),dp(14)+bars.top,dp(18),dp(24)+bars.bottom);
                 return insets;
             });
             page.requestApplyInsets();
         }
+    }
+
+    private void showMainMenu(View anchor) {
+        android.widget.PopupMenu menu=new android.widget.PopupMenu(this,anchor);
+        String[] labels={
+            "Scan QR code","Check website link","Scan APK file","Scan a selected file",
+            "Watch a downloads folder","Stop folder monitoring","New app watcher",
+            "Permission change alerts","Enable link protection","Adult-site filtering",
+            "Live security report","Scan history","Voice scam checker","Password breach check",
+            "Secure vault","Family safety","Android security settings","Privacy & limits"
+        };
+        for(int i=0;i<labels.length;i++) menu.getMenu().add(0,i,i,labels[i]);
+        menu.setOnMenuItemClickListener(item->{
+            switch(item.getItemId()) {
+                case 0: scanQr(); return true;
+                case 1: showUrlDialog(); return true;
+                case 2: pickApk(); return true;
+                case 3: pickAnyFile(); return true;
+                case 4: pickWatchFolder(); return true;
+                case 5: stopFolderWatch(); return true;
+                case 6: showInstallWatcherInfo(); return true;
+                case 7: togglePermissionMonitor(); return true;
+                case 8: requestDefaultLinkProtection(); return true;
+                case 9: toggleAdultFilter(); return true;
+                case 10: shareReport(); return true;
+                case 11: showHistoryDialog(); return true;
+                case 12: startVoiceScamCheck(); return true;
+                case 13: showPasswordBreachCheck(); return true;
+                case 14: openSecureVault(); return true;
+                case 15: showFamilySafety(); return true;
+                case 16: openSecuritySettings(); return true;
+                case 17: showPrivacyPolicy(); return true;
+            }
+            return false;
+        });
+        menu.show();
+    }
+
+    private void showHistoryDialog() {
+        String items=getSharedPreferences("scan_history",0).getString("items","");
+        new android.app.AlertDialog.Builder(this).setTitle("Scan history")
+            .setMessage(items.trim().isEmpty()?"No activity recorded yet.":items.replace("|","  •  ").replace("\n","\n\n"))
+            .setPositiveButton("Close",null).setNeutralButton("Clear",(d,w)->confirmClearHistory()).show();
+    }
+
+    private int calculateCyberRiskScore() {
+        int score=100;
+        android.app.KeyguardManager km=(android.app.KeyguardManager)getSystemService(KEYGUARD_SERVICE);
+        if(km==null || !km.isDeviceSecure()) score-=18;
+        if(!getSharedPreferences("live_protection",0).getBoolean("enabled",true)) score-=15;
+        if(!getSharedPreferences("permission_watch",0).getBoolean("enabled",false)) score-=4;
+        String[] events=getSharedPreferences("scan_history",0).getString("items","").split("\\n");
+        int risky=0;
+        for(int i=0;i<Math.min(20,events.length);i++) {
+            String e=events[i].toLowerCase(Locale.US);
+            if(e.contains("high risk")||e.contains("blocked by user")||e.contains("captive")||e.contains("review recommended")) risky++;
+        }
+        score-=Math.min(30,risky*5);
+        return Math.max(0,Math.min(100,score));
+    }
+
+    private void startVoiceScamCheck() {
+        if(android.os.Build.VERSION.SDK_INT>=23 &&
+            checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},7401);
+            return;
+        }
+        runVoiceScamCheck();
+    }
+
+    private void runVoiceScamCheck() {
+        if(!android.speech.SpeechRecognizer.isRecognitionAvailable(this)) {
+            new android.app.AlertDialog.Builder(this).setTitle("Voice checker unavailable")
+                .setMessage("Android speech recognition is not available on this device. You can still paste a suspicious message into the checker.")
+                .setPositiveButton("OK",null).show();
+            return;
+        }
+        final android.app.AlertDialog progress=new android.app.AlertDialog.Builder(this)
+            .setTitle("Voice scam checker")
+            .setMessage("Speak or play the suspicious caller's words near your phone. Audio is handled by Android's speech-recognition service; CYBER-SHIELD does not save an audio recording.")
+            .setNegativeButton("Cancel",(d,w)->{}).create();
+        progress.show();
+        android.speech.SpeechRecognizer recognizer=android.speech.SpeechRecognizer.createSpeechRecognizer(this);
+        recognizer.setRecognitionListener(new android.speech.RecognitionListener() {
+            public void onReadyForSpeech(Bundle p) {}
+            public void onBeginningOfSpeech() {}
+            public void onRmsChanged(float r) {}
+            public void onBufferReceived(byte[] b) {}
+            public void onEndOfSpeech() {}
+            public void onError(int error) {
+                recognizer.destroy(); progress.dismiss();
+                Toast.makeText(MainActivity.this,"Voice check stopped. Try again in a quieter place.",Toast.LENGTH_LONG).show();
+            }
+            public void onResults(Bundle data) {
+                recognizer.destroy(); progress.dismiss();
+                ArrayList<String> matches=data.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
+                String transcript=matches==null||matches.isEmpty()?"":matches.get(0);
+                showVoiceScamResult(transcript);
+            }
+            public void onPartialResults(Bundle p) {}
+            public void onEvent(int t,Bundle p) {}
+        });
+        android.content.Intent intent=new android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,"Listen for scam warning signs");
+        intent.putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS,1);
+        recognizer.startListening(intent);
+    }
+
+    private void showVoiceScamResult(String transcript) {
+        String lower=transcript.toLowerCase(Locale.US);
+        String[] signals={"share otp","tell me the otp","send otp","upi pin","screen share","anydesk","quick support",
+            "remote access","kyc update","account will be blocked","police case","digital arrest","pay immediately",
+            "transfer money","collect request","refund processing","install this app"};
+        List<String> found=new ArrayList<>();
+        for(String s:signals) if(lower.contains(s)) found.add(s);
+        String result=found.isEmpty()?"No listed scam phrase was detected. This does not prove the caller is genuine."
+            :"Warning signs found: "+joinStrings(found,", ")+". Never share OTPs, UPI PINs, passwords or grant remote access to an unexpected caller.";
+        new android.app.AlertDialog.Builder(this).setTitle(found.isEmpty()?"Voice check complete":"⚠ Possible scam warning")
+            .setMessage(result+"\n\nRecognized words:\n"+transcript)
+            .setPositiveButton("OK",null).show();
+        saveHistory("Voice scam check: "+(found.isEmpty()?"no listed phrase detected":found.size()+" warning phrase(s)"));
+    }
+
+    private void showPasswordBreachCheck() {
+        EditText input=new EditText(this);
+        input.setSingleLine(true);
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        input.setHint("Enter a password to check");
+        new android.app.AlertDialog.Builder(this).setTitle("Password breach check")
+            .setMessage("The password is hashed on this phone. Only the first 5 characters of its SHA-1 hash are sent using a k-anonymity range lookup; the full password is never sent. Do not enter a password you use for banking or other important accounts if you prefer not to check it here.")
+            .setView(input).setNegativeButton("Cancel",null)
+            .setPositiveButton("Check exposure",(d,w)->{
+                String password=input.getText().toString();
+                if(password.isEmpty()) return;
+                input.setText("");
+                checkPasswordExposure(password);
+            }).show();
+    }
+
+    private void checkPasswordExposure(String password) {
+        new Thread(()->{
+            HttpURLConnection connection=null;
+            try {
+                MessageDigest digest=MessageDigest.getInstance("SHA-1");
+                byte[] hash=digest.digest(password.getBytes("UTF-8"));
+                StringBuilder hex=new StringBuilder();
+                for(byte b:hash) hex.append(String.format(Locale.US,"%02X",b));
+                String full=hex.toString(),prefix=full.substring(0,5),suffix=full.substring(5);
+                connection=(HttpURLConnection)new URL("https://api.pwnedpasswords.com/range/"+prefix).openConnection();
+                connection.setConnectTimeout(9000); connection.setReadTimeout(9000);
+                connection.setRequestProperty("Add-Padding","true");
+                String body;
+                try(BufferedReader reader=new BufferedReader(new InputStreamReader(connection.getInputStream(),"UTF-8"))) {
+                    StringBuilder b=new StringBuilder(); String line;
+                    while((line=reader.readLine())!=null)b.append(line).append("\n");
+                    body=b.toString();
+                }
+                long count=0;
+                for(String line:body.split("\\r?\\n")) {
+                    String[] pair=line.trim().split(":");
+                    if(pair.length==2 && pair[0].equalsIgnoreCase(suffix)) {
+                        try{count=Long.parseLong(pair[1]);}catch(Exception ignored){}
+                        break;
+                    }
+                }
+                final long occurrences=count;
+                runOnUiThread(()->{
+                    String message=occurrences>0
+                        ?"This password hash appeared "+occurrences+" time(s) in the public Pwned Passwords corpus. Change it anywhere you use it; never reuse it."
+                        :"No match was returned by this lookup. This is not proof that the password has never been exposed.";
+                    new android.app.AlertDialog.Builder(MainActivity.this).setTitle(occurrences>0?"⚠ Password exposed":"No match found")
+                        .setMessage(message+"\n\nThe full password was not sent or stored by CYBER-SHIELD.")
+                        .setPositiveButton("OK",null).show();
+                    saveHistory("Password exposure check: "+(occurrences>0?"match found":"no match returned"));
+                });
+            } catch(Exception e) {
+                runOnUiThread(()->Toast.makeText(MainActivity.this,"Breach lookup failed. Check internet and try again.",Toast.LENGTH_LONG).show());
+            } finally {
+                password=null;
+                if(connection!=null)connection.disconnect();
+            }
+        }).start();
+    }
+
+    private void openSecureVault() {
+        android.app.KeyguardManager km=(android.app.KeyguardManager)getSystemService(KEYGUARD_SERVICE);
+        if(km==null || !km.isDeviceSecure()) {
+            new android.app.AlertDialog.Builder(this).setTitle("Screen lock required")
+                .setMessage("Set a PIN, password or biometric screen lock in Android Settings before using the encrypted vault.")
+                .setPositiveButton("Open settings",(d,w)->openSecuritySettings()).setNegativeButton("Cancel",null).show();
+            return;
+        }
+        Intent confirm=km.createConfirmDeviceCredentialIntent("Unlock secure vault","Confirm your phone screen lock to open CYBER-SHIELD Vault.");
+        if(confirm!=null) startActivityForResult(confirm,7402);
+    }
+
+    private javax.crypto.SecretKey vaultKey() throws Exception {
+        java.security.KeyStore ks=java.security.KeyStore.getInstance("AndroidKeyStore");
+        ks.load(null);
+        java.security.Key key=ks.getKey("cyber_shield_vault_key",null);
+        if(key instanceof javax.crypto.SecretKey) return (javax.crypto.SecretKey)key;
+        javax.crypto.KeyGenerator generator=javax.crypto.KeyGenerator.getInstance("AES","AndroidKeyStore");
+        android.security.keystore.KeyGenParameterSpec spec=new android.security.keystore.KeyGenParameterSpec.Builder(
+            "cyber_shield_vault_key",android.security.keystore.KeyProperties.PURPOSE_ENCRYPT|android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setRandomizedEncryptionRequired(true).build();
+        generator.init(spec);
+        return generator.generateKey();
+    }
+
+    private String vaultEncrypt(String value) throws Exception {
+        javax.crypto.Cipher cipher=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(javax.crypto.Cipher.ENCRYPT_MODE,vaultKey());
+        byte[] encrypted=cipher.doFinal(value.getBytes("UTF-8"));
+        return android.util.Base64.encodeToString(cipher.getIV(),android.util.Base64.NO_WRAP)+":"+
+            android.util.Base64.encodeToString(encrypted,android.util.Base64.NO_WRAP);
+    }
+
+    private String vaultDecrypt(String value) throws Exception {
+        String[] parts=value.split(":",2);
+        javax.crypto.Cipher cipher=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(javax.crypto.Cipher.DECRYPT_MODE,vaultKey(),new javax.crypto.spec.GCMParameterSpec(128,android.util.Base64.decode(parts[0],android.util.Base64.NO_WRAP)));
+        return new String(cipher.doFinal(android.util.Base64.decode(parts[1],android.util.Base64.NO_WRAP)),"UTF-8");
+    }
+
+    private void showVaultContents() {
+        android.content.SharedPreferences prefs=getSharedPreferences("secure_vault",0);
+        StringBuilder content=new StringBuilder();
+        for(Map.Entry<String,?> entry:prefs.getAll().entrySet()) {
+            try{content.append(vaultDecrypt(String.valueOf(entry.getValue()))).append("\n\n");}
+            catch(Exception ignored){content.append("[An encrypted item could not be opened]\n\n");}
+        }
+        new android.app.AlertDialog.Builder(this).setTitle("Secure vault")
+            .setMessage(content.length()==0?"Your vault is empty. Add a secure note or recovery detail.":content.toString())
+            .setPositiveButton("Add item",(d,w)->addVaultItem())
+            .setNegativeButton("Close",null).show();
+    }
+
+    private void addVaultItem() {
+        LinearLayout form=new LinearLayout(this); form.setOrientation(1); form.setPadding(dp(8),dp(4),dp(8),dp(4));
+        EditText title=new EditText(this); title.setHint("Item title");
+        EditText secret=new EditText(this); secret.setHint("Secret note / recovery detail");
+        form.addView(title); form.addView(secret);
+        new android.app.AlertDialog.Builder(this).setTitle("Add encrypted item").setView(form)
+            .setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{
+                try {
+                    String label=title.getText().toString().trim(),value=secret.getText().toString();
+                    if(label.isEmpty()||value.isEmpty())throw new IllegalArgumentException("Both fields are required.");
+                    getSharedPreferences("secure_vault",0).edit().putString(UUID.randomUUID().toString(),vaultEncrypt(label+"\n"+value)).apply();
+                    Toast.makeText(this,"Encrypted vault item saved on this device.",Toast.LENGTH_SHORT).show();
+                    showVaultContents();
+                } catch(Exception e){Toast.makeText(this,"Could not save vault item: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+            }).show();
+    }
+
+    private void showFamilySafety() {
+        android.content.SharedPreferences prefs=getSharedPreferences("family_safety",0);
+        LinearLayout form=new LinearLayout(this); form.setOrientation(1); form.setPadding(dp(8),dp(4),dp(8),dp(4));
+        EditText name=new EditText(this); name.setHint("Trusted contact name"); name.setText(prefs.getString("name",""));
+        EditText phone=new EditText(this); phone.setHint("Phone number"); phone.setInputType(android.text.InputType.TYPE_CLASS_PHONE); phone.setText(prefs.getString("phone",""));
+        form.addView(name); form.addView(phone);
+        new android.app.AlertDialog.Builder(this).setTitle("Family safety contact")
+            .setMessage("Save one trusted contact on this phone. SOS opens your SMS app with a message ready; you review and send it yourself.")
+            .setView(form).setNegativeButton("Close",null)
+            .setNeutralButton("Save contact",(d,w)->{
+                String n=name.getText().toString().trim(),p=phone.getText().toString().trim();
+                if(n.isEmpty()||p.length()<5){Toast.makeText(this,"Enter a contact name and valid phone number.",Toast.LENGTH_LONG).show();return;}
+                prefs.edit().putString("name",n).putString("phone",p).apply();
+                Toast.makeText(this,"Trusted contact saved on this phone.",Toast.LENGTH_SHORT).show();
+            })
+            .setPositiveButton("SOS message",(d,w)->{
+                String p=phone.getText().toString().trim();
+                if(p.isEmpty())p=prefs.getString("phone","");
+                if(p.isEmpty()){Toast.makeText(this,"Save a trusted contact first.",Toast.LENGTH_LONG).show();return;}
+                Intent sms=new Intent(Intent.ACTION_SENDTO,Uri.parse("smsto:"+Uri.encode(p)));
+                sms.putExtra("sms_body","I may need help. Please contact me and check that I am safe.");
+                try{startActivity(sms);}catch(Exception e){Toast.makeText(this,"No SMS app found.",Toast.LENGTH_LONG).show();}
+            }).show();
     }
 
     private void enableLiveProtection() {
@@ -375,7 +642,7 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults) {
         super.onRequestPermissionsResult(requestCode,permissions,grantResults);
-        if(requestCode==7302) {
+        if(requestCode==7401) {\n            if(grantResults.length>0 && grantResults[0]==PackageManager.PERMISSION_GRANTED) runVoiceScamCheck();\n            else Toast.makeText(this,"Microphone permission is required for voice checking.",Toast.LENGTH_LONG).show();\n            return;\n        }\n        if(requestCode==7302) {
             if(grantResults.length>0 && grantResults[0]==PackageManager.PERMISSION_GRANTED) {
                 startLiveProtectionService();
                 buildHome();
@@ -696,7 +963,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
-        if(requestCode==SAVE_PDF && resultCode==RESULT_OK && data!=null && data.getData()!=null) {
+        if(requestCode==VAULT_UNLOCK_REQUEST) {\n            if(resultCode==RESULT_OK) showVaultContents();\n            return;\n        }\n        if(requestCode==SAVE_PDF && resultCode==RESULT_OK && data!=null && data.getData()!=null) {
             try(InputStream in=new FileInputStream(new File(pendingPdfPath));
                 OutputStream out=getContentResolver().openOutputStream(data.getData())) {
                 if(out==null) throw new IOException("Selected download location could not be opened");
