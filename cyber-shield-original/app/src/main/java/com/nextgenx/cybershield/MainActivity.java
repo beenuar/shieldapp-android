@@ -259,6 +259,7 @@ public class MainActivity extends Activity {
             apkFlags |= android.os.Build.VERSION.SDK_INT>=28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
             PackageInfo info=pm.getPackageArchiveInfo(temp.getAbsolutePath(),apkFlags);
             results.removeAllViews();
+            String certificateHash=null;
             results.addView(text("SHA-256: "+hash,11,0xFF7DDBB0,false));
             if(info==null) results.addView(text("Android could not read this file as a valid APK. Treat it as untrusted.",13,0xFFFFC66D,false));
             else {
@@ -270,13 +271,13 @@ public class MainActivity extends Activity {
                 boolean debug=(appFlags&ApplicationInfo.FLAG_DEBUGGABLE)!=0;
                 results.addView(text("Debuggable build: "+(debug?"Yes — review before installing":"No debug flag detected"),12,debug?0xFFFFC66D:0xFF7DDBB0,false));
                 results.addView(text("Requested permission count: "+(info.requestedPermissions==null?0:info.requestedPermissions.length),12,MUTED,false));
-                String certificateHash=apkCertificateSha256(info);
+                certificateHash=apkCertificateSha256(info);
                 results.addView(text("Signing certificate SHA-256: "+(certificateHash==null?"Not available":certificateHash),10,MUTED,false));
                 results.addView(text("A certificate fingerprint identifies the signer but does not establish that the signer is trusted.",11,MUTED,false));
                 results.addView(text("Metadata, permissions and signer fingerprint only: this is not a malware signature scan and cannot prove the APK is safe.",11,MUTED,false));
             }
             setStatus("APK file check complete","File: "+temp.length()/1024+" KB • SHA-256 calculated");
-            latestReport="CYBER-SHIELD APK FILE REPORT\nPackage: "+(info==null?"Unrecognized APK":info.packageName)+"\nFile size: "+temp.length()+" bytes\nSHA-256: "+hash+"\nStatic metadata only, not malware detection.";
+            latestReport="CYBER-SHIELD APK FILE REPORT\nPackage: "+(info==null?"Unrecognized APK":info.packageName)+"\nFile size: "+temp.length()+" bytes\nSHA-256: "+hash+"\nSigning certificate SHA-256: "+(certificateHash==null?"Not available":certificateHash)+"\nStatic metadata only, not malware detection.";
             saveHistory("APK file metadata checked");
         } catch(Exception e) {
             String reason=e.getMessage()==null?"unknown file error":e.getMessage();
