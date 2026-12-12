@@ -49,6 +49,9 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG);
+        // Stop any VPN filter left running by an older app version; the new setup uses Private DNS.
+        try { stopService(new Intent(this,AdultFilterVpnService.class)); } catch(Exception ignored) {}
+        getSharedPreferences("adult_filter",0).edit().putBoolean("enabled",false).apply();
         if(android.os.Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7201);
         }
