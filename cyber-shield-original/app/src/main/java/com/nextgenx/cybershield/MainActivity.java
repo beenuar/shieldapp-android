@@ -120,7 +120,13 @@ public class MainActivity extends Activity {
         watchFolder.setOnClickListener(v->pickWatchFolder());
         root.addView(watchFolder);
         String watched=getSharedPreferences("folder_watch",0).getString("tree_name",null);
-        if(watched!=null) root.addView(text("Background folder watch: "+watched+" (checks approximately every 15 minutes)",11,MUTED,false));
+        if(watched!=null) {
+            root.addView(text("Background folder watch: "+watched+" (checks approximately every 15 minutes; Android may defer)",11,MUTED,false));
+            TextView stopWatch=text("Turn off folder monitoring",11,0xFFFFC66D,true);
+            stopWatch.setPadding(4,4,4,10);
+            stopWatch.setOnClickListener(v->stopFolderWatch());
+            root.addView(stopWatch);
+        }
         TextView share=text("Share latest security report",12,0xFF6FA8FF,true);
         share.setPadding(4,4,4,10);
         share.setOnClickListener(v->shareReport());
@@ -366,6 +372,18 @@ public class MainActivity extends Activity {
             }
         }
     }
+    private void stopFolderWatch() {
+        String saved=getSharedPreferences("folder_watch",0).getString("tree_uri",null);
+        androidx.work.WorkManager.getInstance(this).cancelUniqueWork("cyber_shield_folder_watch");
+        if(saved!=null) {
+            try { getContentResolver().releasePersistableUriPermission(Uri.parse(saved),Intent.FLAG_GRANT_READ_URI_PERMISSION); }
+            catch(Exception ignored) {}
+        }
+        getSharedPreferences("folder_watch",0).edit().clear().apply();
+        Toast.makeText(this,"Background folder monitoring stopped.",Toast.LENGTH_SHORT).show();
+        buildHome();
+    }
+
     private void pickWatchFolder() {
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
