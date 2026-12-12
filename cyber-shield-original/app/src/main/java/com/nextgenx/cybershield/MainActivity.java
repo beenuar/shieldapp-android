@@ -73,11 +73,11 @@ public class MainActivity extends Activity {
         List<String> warnings=UrlSafetyAnalyzer.analyze(raw);
         boolean risky=!warnings.isEmpty();
         StringBuilder message=new StringBuilder();
-        message.append("Destination:\\n").append(raw).append("\\n\\n");
+        message.append("Destination:\n").append(raw).append("\n\n");
         if(risky) {
-            message.append("RISK SIGNALS DETECTED\\n");
-            for(String warning:warnings) message.append("• ").append(warning).append("\\n");
-            message.append("\\nDo not continue if you did not expect this link. CYBER-SHIELD has no live reputation feed in this build.");
+            message.append("RISK SIGNALS DETECTED\n");
+            for(String warning:warnings) message.append("• ").append(warning).append("\n");
+            message.append("\nDo not continue if you did not expect this link. CYBER-SHIELD has no live reputation feed in this build.");
         } else {
             message.append("No basic warning pattern was detected. This is NOT proof that the site is safe. No live reputation check is available in this build.");
         }
@@ -136,7 +136,7 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},7201);
         }
         String latest="No new app install has been recorded yet.";
-        String[] rows=getSharedPreferences("scan_history",0).getString("items","").split("\\n");
+        String[] rows=getSharedPreferences("scan_history",0).getString("items","").split("\n");
         for(String row:rows) if(row.contains("New app installed:")) { latest=row.substring(row.indexOf('|')+1); break; }
         new android.app.AlertDialog.Builder(this)
             .setTitle("New APK / app watcher")
@@ -348,7 +348,7 @@ public class MainActivity extends Activity {
     private void toggleAdultFilter() {
         new android.app.AlertDialog.Builder(this)
             .setTitle("Set up adult-content blocking")
-            .setMessage("CYBER-SHIELD uses Android Private DNS to block many known adult and explicit websites across Wi-Fi and mobile data.\\n\\n1. Copy this provider name:\\n" + FAMILY_DNS_HOST + "\\n\\n2. Open Private DNS settings.\\n3. Choose “Private DNS provider hostname”, paste the name and tap Save.\\n\\nThis method does not create the VPN key icon. Android 9 or newer is required. Some apps or encrypted DNS services may bypass DNS filtering.")
+            .setMessage("CYBER-SHIELD uses Android Private DNS to block many known adult and explicit websites across Wi-Fi and mobile data.\n\n1. Copy this provider name:\n" + FAMILY_DNS_HOST + "\n\n2. Open Private DNS settings.\n3. Choose “Private DNS provider hostname”, paste the name and tap Save.\n\nThis method does not create the VPN key icon. Android 9 or newer is required. Some apps or encrypted DNS services may bypass DNS filtering.")
             .setNegativeButton("Later", null)
             .setNeutralButton("Copy name", (d,w) -> {
                 android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
@@ -514,7 +514,7 @@ public class MainActivity extends Activity {
             paint.setTextSize(10f);
             int y=105;
             int pageNumber=1;
-            for(String paragraph:latestReport.split("\\n")) {
+            for(String paragraph:latestReport.split("\n")) {
                 String remaining=paragraph;
                 if(remaining.isEmpty()) { y+=10; continue; }
                 while(!remaining.isEmpty()) {
@@ -611,14 +611,14 @@ public class MainActivity extends Activity {
         results.addView(text("No confirmed high-severity threat was identified by the metadata checks performed.",13,GREEN,true));
         results.addView(text("A permission request or app name alone is never treated as proof of malware. A verified malware-signature/reputation feed is not connected in this build.",11,MUTED,false));
 
-        latestReport="CYBER-SHIELD DEVICE SAFETY REPORT\\nDate: "+
+        latestReport="CYBER-SHIELD DEVICE SAFETY REPORT\nDate: "+
             new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.US).format(new java.util.Date())+
-            "\\nInstalled apps checked: "+checked+
-            "\\nSystem apps included: "+systemApps+
-            "\\nPermission entries reviewed: "+permissionEntriesReviewed+
-            "\\nApps with incomplete metadata: "+unreadable+
-            "\\nConfirmed high-severity threats identified by these metadata checks: 0"+
-            "\\n\\nA permission request or app name alone is not proof of malware. This scan reviews installed-package metadata and requested permissions; it does not inspect other apps' private data or prove every file is safe.";
+            "\nInstalled apps checked: "+checked+
+            "\nSystem apps included: "+systemApps+
+            "\nPermission entries reviewed: "+permissionEntriesReviewed+
+            "\nApps with incomplete metadata: "+unreadable+
+            "\nConfirmed high-severity threats identified by these metadata checks: 0"+
+            "\n\nA permission request or app name alone is not proof of malware. This scan reviews installed-package metadata and requested permissions; it does not inspect other apps' private data or prove every file is safe.";
         saveHistory("Device scan: "+checked+" apps reviewed; no confirmed severe threat identified by metadata checks");
     }
     private void pickApk() {
