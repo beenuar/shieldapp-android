@@ -296,17 +296,22 @@ public class MainActivity extends Activity {
         root.addView(hero);
         gap(12);
 
-        Button protect=button(live?"PAUSE LIVE PROTECTION":"TURN ON LIVE PROTECTION",
-            live?this::stopLiveProtection:this::enableLiveProtection);
-        protect.setTextSize(16); protect.setMinHeight(dp(62));
-        protect.setBackground(bg(BLUE,18));
-        root.addView(protect,new LinearLayout.LayoutParams(-1,-2));
+        Button scan=button("SCAN MY DEVICE",this::runScamDeviceScan);
+        scan.setTextSize(18); scan.setMinHeight(dp(64));
+        scan.setBackground(bg(BLUE,18));
+        root.addView(scan,new LinearLayout.LayoutParams(-1,-2));
+        root.addView(text("Background protection continues automatically; this button runs a full on-demand device review.",11,MUTED,false));
         root.addView(text("A persistent Android notification stays visible while live protection runs.",11,MUTED,false));
 
         section("LINK & QR PROTECTION");
         card("Automatic link review",
             "Set CYBER-SHIELD as Android's default browser/link handler once. Supported QR scanners and apps that send HTTP/HTTPS links through Android will be checked before opening. Links opened inside another app's private webview cannot be intercepted.");
         addButton("Enable link protection",this::requestDefaultLinkProtection);
+
+        section("ADULT-SITE FILTERING");
+        card("Optional Private DNS protection",
+            "Blocks many known adult website domains across Wi-Fi and mobile data after you confirm Android's Private DNS setting. It cannot detect or close every explicit image inside an otherwise allowed website or another app.");
+        addButton("Set up adult-site filtering",this::toggleAdultFilter);
 
         section("LIVE SECURITY REPORT");
         status=text(live?"Live protection is enabled":"Live protection is paused",16,INK,true);
