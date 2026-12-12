@@ -1,5 +1,7 @@
 # CYBER-SHIELD
 
+Current Android app version: 1.4.0 (versionCode 5).
+
 An original Android security utility focused on clear, on-device checks. This project is intentionally not presented as a full antivirus product.
 
 ## Current features
