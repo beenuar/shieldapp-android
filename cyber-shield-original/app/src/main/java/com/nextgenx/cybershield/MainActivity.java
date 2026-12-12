@@ -23,7 +23,7 @@ import com.google.zxing.integration.android.IntentIntegrator;
 import com.google.zxing.integration.android.IntentResult;
 
 public class MainActivity extends Activity {
-    private LinearLayout root, results;
+    private LinearLayout root, results, history;
     private TextView status, summary;
     private String latestReport = "CYBER-SHIELD security report";
     private static final int PICK_APK = 4102;
@@ -84,8 +84,12 @@ public class MainActivity extends Activity {
         card("App permissions","Review apps requesting SMS, contacts, microphone, camera, location or install privileges.");
         card("Phishing warning","Be cautious of shortened links, misspelled domains, urgent payment requests and unknown APK downloads.");
         card("Wi-Fi safety","Use WPA2/WPA3 protected networks, keep router firmware updated and avoid sensitive activity on public Wi-Fi.");
+        section("LATEST RESULTS");
+        results=new LinearLayout(this); results.setOrientation(1); root.addView(results);
+        results.addView(text("No checks run yet. Choose a check above to see its findings here.",12,MUTED,false));
         section("SCAN HISTORY");
-        results=new LinearLayout(this); results.setOrientation(1); root.addView(results); showHistory();
+        history=new LinearLayout(this); history.setOrientation(1); root.addView(history); showHistory();
+        addButton("CLEAR SCAN HISTORY",this::confirmClearHistory);
         section("IMPORTANT LIMITS");
         card("Honest protection status","This version performs local permission, APK metadata, link-pattern and network checks. It does not provide always-on malware blocking, cloud reputation, a VPN, or guaranteed detection. Android limits one app's access to other apps' private data.");
         card("Subscription","Payment and subscription features are intentionally not included.");
@@ -101,14 +105,31 @@ public class MainActivity extends Activity {
         p.edit().putString("items",b.toString()).apply(); showHistory();
     }
     private void showHistory() {
-        if(results==null)return; results.removeAllViews();
+        if(history==null)return; history.removeAllViews();
         String[] items=getSharedPreferences("scan_history",0).getString("items","").split("\n");
         boolean any=false;
         for(String item:items) { if(item.trim().isEmpty())continue; any=true; String[] parts=item.split("\\|",2);
             String label=parts.length>1?parts[1]:"Security check";
-            results.addView(text("• "+label,12,MUTED,false));
+            String when="";
+            if(parts.length>0) try {
+                long stamp=Long.parseLong(parts[0]);
+                when=new java.text.SimpleDateFormat("dd MMM, HH:mm",Locale.getDefault()).format(new java.util.Date(stamp))+"  •  ";
+            } catch(Exception ignored) {}
+            history.addView(text("• "+when+label,12,MUTED,false));
         }
-        if(!any)results.addView(text("No scans yet.",12,MUTED,false));
+        if(!any)history.addView(text("No scans yet.",12,MUTED,false));
+    }
+
+    private void confirmClearHistory() {
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Clear scan history?")
+            .setMessage("This removes the locally stored list of recent checks. It does not affect your device or scan reports.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Clear", (dialog, which) -> {
+                getSharedPreferences("scan_history",0).edit().remove("items").apply();
+                showHistory();
+                Toast.makeText(this,"Scan history cleared.",Toast.LENGTH_SHORT).show();
+            }).show();
     }
 
     private void checkDeviceSecurity() {
