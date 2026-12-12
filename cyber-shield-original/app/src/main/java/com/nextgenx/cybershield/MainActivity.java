@@ -82,6 +82,7 @@ public class MainActivity extends Activity {
             if(info.requestedPermissions==null) continue;
             for(int i=0;i<info.requestedPermissions.length;i++) {
                 String permission=info.requestedPermissions[i];
+                if(!sensitive.contains(permission)) continue;
                 boolean granted=info.requestedPermissionsFlags!=null &&
                     i<info.requestedPermissionsFlags.length &&
                     (info.requestedPermissionsFlags[i]&PackageInfo.REQUESTED_PERMISSION_GRANTED)!=0;
