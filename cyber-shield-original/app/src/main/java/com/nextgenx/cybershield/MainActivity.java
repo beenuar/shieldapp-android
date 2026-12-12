@@ -48,6 +48,14 @@ public class MainActivity extends Activity {
         buildHome();
     }
     private GradientDrawable bg(int color,int radius) { GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(radius); return d; }
+    private String joinStrings(Iterable<String> values,String delimiter) {
+        StringBuilder out=new StringBuilder();
+        for(String value:values) {
+            if(out.length()>0)out.append(delimiter);
+            out.append(value);
+        }
+        return out.toString();
+    }
     private TextView text(String s,int size,int color,boolean bold) {
         TextView t=new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(color);
         if(bold)t.setTypeface(null,Typeface.BOLD); t.setPadding(0,2,0,2); return t;
@@ -211,8 +219,8 @@ public class MainActivity extends Activity {
                     flagged++;
                     LinearLayout card=new LinearLayout(this); card.setOrientation(1); card.setPadding(11,9,11,9); card.setBackground(bg(0xFF2A2630,12));
                     card.addView(text("⚠ "+ri.loadLabel(pm),13,0xFFFFC66D,true));
-                    card.addView(text("Sensitive requested: "+String.join(", ",found),11,MUTED,false));
-                    card.addView(text("Currently granted: "+(granted.isEmpty()?"None reported":String.join(", ",granted)),11,granted.isEmpty()?0xFF7DDBB0:0xFFFFC66D,false));
+                    card.addView(text("Sensitive requested: "+joinStrings(found,", "),11,MUTED,false));
+                    card.addView(text("Currently granted: "+(granted.isEmpty()?"None reported":joinStrings(granted,", ")),11,granted.isEmpty()?0xFF7DDBB0:0xFFFFC66D,false));
                     card.addView(button("Review app permissions",()->openAppSettings(pkg)));
                     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.bottomMargin=7; results.addView(card,lp);
                 }
@@ -268,7 +276,7 @@ public class MainActivity extends Activity {
                 results.addView(text("Package: "+info.packageName+"\nVersion: "+(info.versionName==null?"Unknown":info.versionName),13,Color.WHITE,false));
                 List<String> found=new ArrayList<>();
                 if(info.requestedPermissions!=null)for(String p:info.requestedPermissions)if(sensitive.contains(p))found.add(p.substring(p.lastIndexOf('.')+1));
-                results.addView(text("Selected sensitive permissions: "+(found.isEmpty()?"None detected":String.join(", ",found)),12,found.isEmpty()?0xFF7DDBB0:0xFFFFC66D,false));
+                results.addView(text("Selected sensitive permissions: "+(found.isEmpty()?"None detected":joinStrings(found,", ")),12,found.isEmpty()?0xFF7DDBB0:0xFFFFC66D,false));
                 int appFlags=info.applicationInfo==null?0:info.applicationInfo.flags;
                 boolean debug=(appFlags&ApplicationInfo.FLAG_DEBUGGABLE)!=0;
                 results.addView(text("Debuggable build: "+(debug?"Yes — review before installing":"No debug flag detected"),12,debug?0xFFFFC66D:0xFF7DDBB0,false));
@@ -326,7 +334,7 @@ public class MainActivity extends Activity {
         else for(String w:warnings)results.addView(text("⚠ "+w,12,0xFFFFC66D,false));
         results.addView(text("Never enter passwords, OTPs or payment details on a link received unexpectedly. This check is offline and cannot confirm site reputation.",11,MUTED,false));
         setStatus("Link check finished",warnings.size()+" warning pattern(s) found • no live reputation lookup");
-        latestReport="CYBER-SHIELD LINK CHECK\n"+source+": "+u+"\nWarnings: "+(warnings.isEmpty()?"No basic warning pattern detected":String.join("; ",warnings))+"\nOffline heuristic only; no reputation lookup.";
+        latestReport="CYBER-SHIELD LINK CHECK\n"+source+": "+u+"\nWarnings: "+(warnings.isEmpty()?"No basic warning pattern detected":joinStrings(warnings,"; "))+"\nOffline heuristic only; no reputation lookup.";
         saveHistory(source+" checked: "+warnings.size()+" warning(s)");
     }
     private void scanQr() {
