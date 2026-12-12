@@ -75,6 +75,8 @@ public class MainActivity extends Activity {
         addButton("SCAN AN APK FILE",this::pickApk);
         addButton("CHECK WI-FI / NETWORK",this::checkNetwork);
         addButton("CHECK DEVICE SECURITY",this::checkDeviceSecurity);
+        addButton("OPEN ANDROID SECURITY SETTINGS",this::openSecuritySettings);
+        addButton("PRIVACY & DATA POLICY",this::showPrivacyPolicy);
         section("LINK & QR PROTECTION");
         addButton("CHECK A WEBSITE LINK",this::showUrlDialog);
         addButton("SCAN QR CODE",this::scanQr);
@@ -133,6 +135,18 @@ public class MainActivity extends Activity {
         saveHistory("Device posture check");
     }
 
+
+
+    private void openSecuritySettings() {
+        try { startActivity(new Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)); }
+        catch(Exception e) { Toast.makeText(this,"Open Android Settings → Security manually.",Toast.LENGTH_LONG).show(); }
+    }
+    private void showPrivacyPolicy() {
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Privacy & data")
+            .setMessage("CYBER-SHIELD processes the checks in this build on your device. It does not upload scan results, APK files, QR contents, links, contacts, messages or location to a server. No account or payment is used. Camera access is used only when you choose QR scanning. You can stop a scan by leaving the screen.\n\nImportant: this build has no cloud malware reputation service, no automatic threat database updates and no real-time protection. Permission and link checks are heuristic indicators, not proof that something is malicious or safe.\n\nFor questions, use the contact details on the official app listing once published.")
+            .setPositiveButton("OK",null).show();
+    }
 
     private void shareReport() {
         Intent send=new Intent(Intent.ACTION_SEND); send.setType("text/plain");
