@@ -387,10 +387,7 @@ public class MainActivity extends Activity {
             boolean executable=lower.endsWith(".apk")||lower.endsWith(".exe")||lower.endsWith(".dll")||lower.endsWith(".bat")||lower.endsWith(".cmd")||lower.endsWith(".scr")||lower.endsWith(".js")||lower.endsWith(".vbs")||lower.endsWith(".sh");
             byte[] head=new byte[8]; int read=0;
             try(InputStream in=new FileInputStream(temp)){read=in.read(head);}
-            String signature=read>=4 && head[0]=='P' && head[1]=='K' ? "ZIP archive" :
-                read>=4 && head[0]=='M' && head[1]=='Z' ? "Windows executable (MZ)" :
-                read>=4 && head[0]=='%' && head[1]=='P' && head[2]=='D' && head[3]=='F' ? "PDF document" :
-                read>=4 && head[0]==(byte)0x7F && head[1]=='E' && head[2]=='L' && head[3]=='F' ? "Linux/Android ELF executable" : "Unknown / unclassified";
+            String signature=FileSafetyAnalyzer.classifyHeader(head,read);
             results.addView(text("FILE: "+displayName,14,Color.WHITE,true));
             results.addView(text("Size: "+copied+" bytes",12,MUTED,false));
             results.addView(text("SHA-256: "+hash,11,0xFF7DDBB0,false));
