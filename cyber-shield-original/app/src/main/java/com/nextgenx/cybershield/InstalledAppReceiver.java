@@ -70,5 +70,37 @@ public class InstalledAppReceiver extends BroadcastReceiver {
             if (!lines[i].trim().isEmpty()) saved.append(lines[i]).append("\n");
         }
         prefs.edit().putString("items", saved.toString()).apply();
+        postInstallNotice(context, appLabel, note);
+    }
+
+    private void postInstallNotice(Context context, String appLabel, String note) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) return;
+        String channelId = "install_review";
+        android.app.NotificationManager manager =
+            (android.app.NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (manager == null) return;
+        if (Build.VERSION.SDK_INT >= 26) {
+            android.app.NotificationChannel channel = new android.app.NotificationChannel(
+                channelId, "New app safety alerts", android.app.NotificationManager.IMPORTANCE_DEFAULT);
+            channel.setDescription("Alerts when a newly installed app needs a permission review.");
+            manager.createNotificationChannel(channel);
+        }
+        Intent open = new Intent(context, MainActivity.class);
+        open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        android.app.PendingIntent pending = android.app.PendingIntent.getActivity(
+            context, 9201, open,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT |
+                (Build.VERSION.SDK_INT >= 23 ? android.app.PendingIntent.FLAG_IMMUTABLE : 0));
+        android.app.Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+            ? new android.app.Notification.Builder(context, channelId)
+            : new android.app.Notification.Builder(context);
+        builder.setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("CYBER-SHIELD: new app installed")
+            .setContentText(appLabel + " — review its permissions")
+            .setStyle(new android.app.Notification.BigTextStyle().bigText(note))
+            .setContentIntent(pending)
+            .setAutoCancel(true);
+        manager.notify((int) (System.currentTimeMillis() & 0x7fffffff), builder.build());
     }
 }
