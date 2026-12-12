@@ -2,120 +2,222 @@ package com.nextgenx.cybershield;
 
 import android.app.Activity;
 import android.os.Bundle;
-import android.content.pm.ApplicationInfo;
-import android.content.pm.PackageInfo;
-import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
-import android.content.Intent;
+import android.content.*;
+import android.content.pm.*;
+import android.net.*;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.view.Gravity;
+import android.net.Uri;
+import android.provider.OpenableColumns;
 import android.view.View;
+import android.view.Gravity;
 import android.widget.*;
-
+import java.io.*;
+import java.net.*;
+import java.security.MessageDigest;
 import java.util.*;
+import java.util.regex.Pattern;
+
+import com.google.zxing.integration.android.IntentIntegrator;
+import com.google.zxing.integration.android.IntentResult;
 
 public class MainActivity extends Activity {
     private LinearLayout root, results;
     private TextView status, summary;
-    private int scanned = 0, flagged = 0;
+    private static final int PICK_APK = 4102;
+    private final int BG=0xFF08101F, PANEL=0xFF14243B, BLUE=0xFF1769E0, MUTED=0xFF9FB0C8;
     private final Set<String> sensitive = new HashSet<>(Arrays.asList(
-        "android.permission.READ_SMS", "android.permission.RECEIVE_SMS",
-        "android.permission.SEND_SMS", "android.permission.READ_CONTACTS",
-        "android.permission.READ_CALL_LOG", "android.permission.RECORD_AUDIO",
-        "android.permission.ACCESS_FINE_LOCATION", "android.permission.CAMERA"
+        "android.permission.READ_SMS","android.permission.RECEIVE_SMS","android.permission.SEND_SMS",
+        "android.permission.READ_CONTACTS","android.permission.WRITE_CONTACTS","android.permission.READ_CALL_LOG",
+        "android.permission.RECORD_AUDIO","android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.CAMERA","android.permission.READ_PHONE_STATE","android.permission.CALL_PHONE",
+        "android.permission.SYSTEM_ALERT_WINDOW","android.permission.REQUEST_INSTALL_PACKAGES"
     ));
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(Color.rgb(8, 16, 31));
-        getWindow().setNavigationBarColor(Color.rgb(8, 16, 31));
+        getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG);
         buildHome();
     }
-
-    private GradientDrawable bg(int color, int radius) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(color); d.setCornerRadius(radius); return d;
+    private GradientDrawable bg(int color,int radius) { GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(radius); return d; }
+    private TextView text(String s,int size,int color,boolean bold) {
+        TextView t=new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(color);
+        if(bold)t.setTypeface(null,Typeface.BOLD); t.setPadding(0,2,0,2); return t;
     }
-    private TextView text(String value, int size, int color, boolean bold) {
-        TextView t = new TextView(this); t.setText(value); t.setTextSize(size);
-        t.setTextColor(color); if (bold) t.setTypeface(null, Typeface.BOLD);
-        return t;
+    private void gap(int h) { View v=new View(this); root.addView(v,new LinearLayout.LayoutParams(1,h)); }
+    private Button button(String s,Runnable action) {
+        Button b=new Button(this); b.setText(s); b.setTextColor(Color.WHITE); b.setTextSize(14); b.setAllCaps(false);
+        b.setBackground(bg(BLUE,16)); b.setOnClickListener(v->action.run()); return b;
+    }
+    private void addButton(String label,Runnable action) {
+        Button b=button(label,action); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.bottomMargin=9; root.addView(b,p);
+    }
+    private void section(String title) { gap(14); root.addView(text(title,12,0xFF6FA8FF,true)); gap(7); }
+    private void card(String title,String desc) {
+        LinearLayout c=new LinearLayout(this); c.setOrientation(1); c.setPadding(15,12,15,12); c.setBackground(bg(PANEL,15));
+        c.addView(text(title,15,Color.WHITE,true)); c.addView(text(desc,12,MUTED,false));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.bottomMargin=8; root.addView(c,lp);
     }
     private void buildHome() {
-        ScrollView scroll = new ScrollView(this);
-        root = new LinearLayout(this); root.setOrientation(1);
-        root.setPadding(22, 24, 22, 30); root.setBackgroundColor(Color.rgb(8,16,31));
-        scroll.addView(root); setContentView(scroll);
-        TextView brand = text("◈  CYBER-SHIELD", 24, Color.WHITE, true);
-        root.addView(brand);
-        TextView sub = text("Simple security. Clear control.", 13, 0xFF9FB0C8, false);
-        root.addView(sub); gap(22);
-        LinearLayout hero = new LinearLayout(this); hero.setOrientation(1);
-        hero.setPadding(20,20,20,20); hero.setBackground(bg(0xFF14243B,22));
-        TextView shield = text("🛡", 38, Color.WHITE, true); hero.addView(shield);
-        hero.addView(text("Your device security",20,Color.WHITE,true));
-        status = text("Ready to check installed apps",14,0xFFB7C7DC,false); hero.addView(status);
-        summary = text("No scan has been run yet.",13,0xFF8FA6C2,false); hero.addView(summary);
-        root.addView(hero); gap(16);
-        Button scan = button("SCAN INSTALLED APPS");
-        scan.setOnClickListener(v -> scanApps()); root.addView(scan);
-        gap(12);
-        root.addView(text("SECURITY TOOLS",12,0xFF6FA8FF,true)); gap(8);
-        toolCard("App permission check","Review sensitive permissions requested by launchable apps.");
-        toolCard("Safe browsing tips","Avoid unknown links, APK files and urgent payment requests.");
-        toolCard("QR safety","Check the destination before opening a QR-code link.");
-        toolCard("Wi-Fi safety","Prefer WPA2/WPA3 networks and avoid sensitive activity on open Wi-Fi.");
-        gap(14);
-        root.addView(text("SCAN RESULTS",12,0xFF6FA8FF,true));
-        results = new LinearLayout(this); results.setOrientation(1); root.addView(results);
-        gap(16);
-        TextView plan = text("FULL PROTECTION  •  ₹10 / month",18,Color.WHITE,true);
-        root.addView(plan);
-        root.addView(text("Subscription activation will be added after Play Billing and server-side verification are configured. No payment is taken in this build.",12,0xFF9FB0C8,false));
-        gap(12);
-        root.addView(text("This first build checks visible installed apps for selected sensitive permissions. It is not a real-time antivirus and cannot guarantee detection of all malware.",11,0xFF73869F,false));
+        ScrollView scroll=new ScrollView(this); root=new LinearLayout(this); root.setOrientation(1);
+        root.setPadding(20,22,20,28); root.setBackgroundColor(BG); scroll.addView(root); setContentView(scroll);
+        root.addView(text("◈  CYBER-SHIELD",24,Color.WHITE,true));
+        root.addView(text("Simple security. Clear control.",13,MUTED,false)); gap(18);
+        LinearLayout hero=new LinearLayout(this); hero.setOrientation(1); hero.setPadding(18,17,18,17); hero.setBackground(bg(PANEL,20));
+        hero.addView(text("🛡",36,Color.WHITE,true)); hero.addView(text("Your device security",19,Color.WHITE,true));
+        status=text("Ready to check your device",13,0xFFB7C7DC,false); hero.addView(status);
+        summary=text("Run a scan to see security findings.",12,MUTED,false); hero.addView(summary); root.addView(hero);
+        section("DEVICE CHECKS");
+        addButton("SCAN INSTALLED APPS",this::scanApps);
+        addButton("SCAN AN APK FILE",this::pickApk);
+        addButton("CHECK WI-FI / NETWORK",this::checkNetwork);
+        section("LINK & QR PROTECTION");
+        addButton("CHECK A WEBSITE LINK",this::showUrlDialog);
+        addButton("SCAN QR CODE",this::scanQr);
+        section("SECURITY ADVICE");
+        card("App permissions","Review apps requesting SMS, contacts, microphone, camera, location or install privileges.");
+        card("Phishing warning","Be cautious of shortened links, misspelled domains, urgent payment requests and unknown APK downloads.");
+        card("Wi-Fi safety","Use WPA2/WPA3 protected networks, keep router firmware updated and avoid sensitive activity on public Wi-Fi.");
+        section("SCAN HISTORY");
+        results=new LinearLayout(this); results.setOrientation(1); root.addView(results); showHistory();
+        section("IMPORTANT LIMITS");
+        card("Honest protection status","This version performs local permission, APK metadata, link-pattern and network checks. It does not provide always-on malware blocking, cloud reputation, a VPN, or guaranteed detection. Android limits one app's access to other apps' private data.");
+        card("Subscription","Payment and subscription features are intentionally not included.");
+        root.addView(text("CYBER-SHIELD • Android MVP • Version 1.1",10,0xFF71849E,false));
     }
-    private void gap(int h) { View v = new View(this); root.addView(v,new LinearLayout.LayoutParams(1,h)); }
-    private Button button(String label) {
-        Button b = new Button(this); b.setText(label); b.setTextColor(Color.WHITE);
-        b.setTextSize(14); b.setAllCaps(false); b.setBackground(bg(0xFF1769E0,16));
-        return b;
+    private void setStatus(String s,String detail) { status.setText(s); summary.setText(detail); }
+    private void saveHistory(String s) {
+        android.content.SharedPreferences p=getSharedPreferences("scan_history",0);
+        String old=p.getString("items","");
+        String now=System.currentTimeMillis()+"|"+s;
+        String[] lines=(now+"\n"+old).split("\n");
+        StringBuilder b=new StringBuilder(); for(int i=0;i<Math.min(8,lines.length);i++) if(!lines[i].trim().isEmpty()) b.append(lines[i]).append("\n");
+        p.edit().putString("items",b.toString()).apply(); showHistory();
     }
-    private void toolCard(String title, String desc) {
-        LinearLayout c = new LinearLayout(this); c.setOrientation(1); c.setPadding(16,14,16,14);
-        c.setBackground(bg(0xFF122137,16));
-        TextView h=text(title,16,Color.WHITE,true); c.addView(h);
-        TextView p=text(desc,12,0xFF9FB0C8,false); c.addView(p);
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.bottomMargin=9; root.addView(c,lp);
+    private void showHistory() {
+        if(results==null)return; results.removeAllViews();
+        String[] items=getSharedPreferences("scan_history",0).getString("items","").split("\n");
+        boolean any=false;
+        for(String item:items) { if(item.trim().isEmpty())continue; any=true; String[] parts=item.split("\\|",2);
+            String label=parts.length>1?parts[1]:"Security check";
+            results.addView(text("• "+label,12,MUTED,false));
+        }
+        if(!any)results.addView(text("No scans yet.",12,MUTED,false));
     }
     private void scanApps() {
-        results.removeAllViews(); scanned=0; flagged=0;
-        status.setText("Scanning app permissions…");
-        PackageManager pm=getPackageManager();
-        Intent launcher=new Intent(Intent.ACTION_MAIN,null); launcher.addCategory(Intent.CATEGORY_LAUNCHER);
-        List<ResolveInfo> apps=pm.queryIntentActivities(launcher,0);
-        Set<String> seen=new HashSet<>();
-        for (ResolveInfo ri:apps) {
-            String pkg=ri.activityInfo.packageName;
-            if (!seen.add(pkg) || pkg.equals(getPackageName())) continue;
-            scanned++;
+        status.setText("Scanning visible installed apps…"); results.removeAllViews();
+        PackageManager pm=getPackageManager(); Intent q=new Intent(Intent.ACTION_MAIN,null); q.addCategory(Intent.CATEGORY_LAUNCHER);
+        List<ResolveInfo> apps=pm.queryIntentActivities(q,0); Set<String> seen=new HashSet<>();
+        int checked=0, flagged=0;
+        for(ResolveInfo ri:apps) {
+            String pkg=ri.activityInfo.packageName; if(!seen.add(pkg)||pkg.equals(getPackageName()))continue; checked++;
             try {
                 PackageInfo pi=pm.getPackageInfo(pkg,PackageManager.GET_PERMISSIONS);
                 List<String> found=new ArrayList<>();
-                if (pi.requestedPermissions!=null) for(String p:pi.requestedPermissions) if(sensitive.contains(p)) found.add(p.substring(p.lastIndexOf('.')+1).replace('_',' ').toLowerCase(Locale.US));
-                if (!found.isEmpty()) {
-                    flagged++;
-                    TextView row=text("⚠  "+ri.loadLabel(pm)+"\n    Sensitive permissions: "+String.join(", ",found),13,0xFFFFC66D,false);
-                    row.setPadding(12,10,12,10); row.setBackground(bg(0xFF2A2630,12));
-                    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.bottomMargin=7; results.addView(row,lp);
+                if(pi.requestedPermissions!=null) for(String permission:pi.requestedPermissions) if(sensitive.contains(permission))
+                    found.add(permission.substring(permission.lastIndexOf('.')+1).replace('_',' ').toLowerCase(Locale.US));
+                if(!found.isEmpty()) {
+                    flagged++; TextView row=text("⚠ "+ri.loadLabel(pm)+"\n"+String.join(", ",found),12,0xFFFFC66D,false);
+                    row.setPadding(11,9,11,9); row.setBackground(bg(0xFF2A2630,12));
+                    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.bottomMargin=6; results.addView(row,lp);
                 }
             } catch(Exception ignored) {}
         }
-        status.setText("Scan complete");
-        summary.setText(scanned+" launchable apps checked • "+flagged+" request selected sensitive permissions");
-        if(flagged==0) results.addView(text("No selected sensitive permissions found in visible apps.",13,0xFF7DDBB0,false));
-        else results.addView(text("A permission is not proof of malware. Review whether each app genuinely needs it.",12,0xFF9FB0C8,false));
+        if(flagged==0)results.addView(text("No selected sensitive permissions found in the visible app list.",12,0xFF7DDBB0,false));
+        else results.addView(text("A permission request is not proof of malware. Check whether the app's purpose justifies it.",11,MUTED,false));
+        setStatus("App permission scan complete",checked+" visible apps checked • "+flagged+" requested selected sensitive permissions");
+        saveHistory("Installed app permission scan: "+checked+" apps, "+flagged+" flagged for review");
+    }
+    private void pickApk() {
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT); i.setType("application/vnd.android.package-archive"); i.addCategory(Intent.CATEGORY_OPENABLE);
+        startActivityForResult(i,PICK_APK);
+    }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==PICK_APK && resultCode==RESULT_OK && data!=null && data.getData()!=null) inspectApk(data.getData());
+        if(requestCode==IntentIntegrator.REQUEST_CODE) {
+            IntentResult result=IntentIntegrator.parseActivityResult(requestCode,resultCode,data);
+            if(result!=null && result.getContents()!=null) {
+                String contents=result.getContents(); showUrlResult(contents,"QR destination");
+            }
+        }
+    }
+    private void inspectApk(Uri uri) {
+        status.setText("Inspecting selected APK…");
+        File temp=null;
+        try {
+            temp=File.createTempFile("cyber-check-",".apk",getCacheDir());
+            InputStream in=getContentResolver().openInputStream(uri); FileOutputStream out=new FileOutputStream(temp);
+            byte[] buf=new byte[8192]; int n; while((n=in.read(buf))>0)out.write(buf,0,n); in.close(); out.close();
+            String hash=sha256(temp); PackageManager pm=getPackageManager();
+            PackageInfo info=pm.getPackageArchiveInfo(temp.getAbsolutePath(),PackageManager.GET_PERMISSIONS);
+            results.removeAllViews();
+            results.addView(text("SHA-256: "+hash,11,0xFF7DDBB0,false));
+            if(info==null) results.addView(text("Android could not read this file as a valid APK. Treat it as untrusted.",13,0xFFFFC66D,false));
+            else {
+                results.addView(text("Package: "+info.packageName+"\nVersion: "+(info.versionName==null?"Unknown":info.versionName),13,Color.WHITE,false));
+                List<String> found=new ArrayList<>();
+                if(info.requestedPermissions!=null)for(String p:info.requestedPermissions)if(sensitive.contains(p))found.add(p.substring(p.lastIndexOf('.')+1));
+                results.addView(text("Selected sensitive permissions: "+(found.isEmpty()?"None detected":String.join(", ",found)),12,found.isEmpty()?0xFF7DDBB0:0xFFFFC66D,false));
+                results.addView(text("Metadata and permissions only: this is not a malware signature scan and cannot prove the APK is safe.",11,MUTED,false));
+            }
+            setStatus("APK file check complete","File: "+temp.length()/1024+" KB • SHA-256 calculated");
+            saveHistory("APK file metadata checked");
+        } catch(Exception e) { setStatus("Could not inspect APK","File may be unreadable or unsupported: "+e.getMessage()); }
+        finally { if(temp!=null)temp.delete(); }
+    }
+    private String sha256(File f)throws Exception {
+        MessageDigest md=MessageDigest.getInstance("SHA-256"); InputStream in=new FileInputStream(f); byte[] b=new byte[8192]; int n;
+        while((n=in.read(b))>0)md.update(b,0,n); in.close(); StringBuilder s=new StringBuilder();
+        for(byte x:md.digest())s.append(String.format(Locale.US,"%02x",x)); return s.toString();
+    }
+    private void showUrlDialog() {
+        EditText input=new EditText(this); input.setSingleLine(true); input.setHint("https://example.com");
+        new android.app.AlertDialog.Builder(this).setTitle("Check website link").setMessage("Paste a URL. CYBER-SHIELD checks common warning signs locally; it does not query a live threat-intelligence service.")
+            .setView(input).setNegativeButton("Cancel",null).setPositiveButton("Check",(d,w)->showUrlResult(input.getText().toString(),"Website link")).show();
+    }
+    private void showUrlResult(String raw,String source) {
+        String u=raw==null?"":raw.trim(); results.removeAllViews();
+        List<String> warnings=new ArrayList<>();
+        try {
+            URI parsed=new URI(u.contains("://")?u:"https://"+u);
+            String scheme=parsed.getScheme(), host=parsed.getHost();
+            if(host==null || host.trim().isEmpty())warnings.add("Invalid or unreadable web address");
+            else {
+                String h=host.toLowerCase(Locale.US);
+                if(!"https".equalsIgnoreCase(scheme))warnings.add("Not using HTTPS");
+                if(h.matches("[0-9.]+") || h.contains(":"))warnings.add("Uses a raw IP address instead of a normal domain");
+                if(h.startsWith("xn--")||h.contains(".xn--"))warnings.add("Internationalized domain: check for look-alike characters");
+                if(h.split("\\.").length>5)warnings.add("Unusually deep subdomain");
+                if(h.contains("secure-login")||h.contains("verify-account")||h.contains("wallet-connect")||h.contains("free-gift")||h.contains("password-reset"))warnings.add("Contains wording often used in phishing lures");
+                if(u.contains("@"))warnings.add("Contains @ symbol; verify the actual destination carefully");
+                if(h.length()>50)warnings.add("Unusually long domain name");
+            }
+        } catch(Exception e) { warnings.add("URL format could not be parsed"); }
+        results.addView(text(source+": "+u,12,Color.WHITE,true));
+        if(warnings.isEmpty())results.addView(text("No basic warning pattern detected. This does NOT mean the website is safe.",13,0xFFFFC66D,false));
+        else for(String w:warnings)results.addView(text("⚠ "+w,12,0xFFFFC66D,false));
+        results.addView(text("Never enter passwords, OTPs or payment details on a link received unexpectedly. This check is offline and cannot confirm site reputation.",11,MUTED,false));
+        setStatus("Link check finished",warnings.size()+" warning pattern(s) found • no live reputation lookup");
+        saveHistory(source+" checked: "+warnings.size()+" warning(s)");
+    }
+    private void scanQr() {
+        try { IntentIntegrator integrator=new IntentIntegrator(this); integrator.setDesiredBarcodeFormats(IntentIntegrator.QR_CODE); integrator.setPrompt("Place the QR code inside the frame"); integrator.setBeepEnabled(false); integrator.setOrientationLocked(false); integrator.initiateScan(); }
+        catch(Exception e) { setStatus("QR scanner unavailable","Install or update a compatible QR scanner component."); }
+    }
+    private void checkNetwork() {
+        results.removeAllViews(); ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+        Network n=cm.getActiveNetwork(); NetworkCapabilities c=n==null?null:cm.getNetworkCapabilities(n);
+        if(c==null) { results.addView(text("No active network connection detected.",13,0xFFFFC66D,false)); setStatus("Network check complete","Device appears offline."); saveHistory("Network check: offline"); return; }
+        boolean wifi=c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
+        boolean cell=c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR);
+        boolean vpn=c.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
+        results.addView(text("Connection: "+(wifi?"Wi-Fi":cell?"Mobile data":vpn?"VPN":"Other network"),14,Color.WHITE,true));
+        results.addView(text("VPN transport: "+(vpn?"Detected":"Not detected"),12,vpn?0xFF7DDBB0:0xFFFFC66D,false));
+        results.addView(text("Internet capability: "+c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),12,MUTED,false));
+        results.addView(text("Android does not expose Wi-Fi password/encryption details to ordinary apps on many versions. This check cannot certify the router or network as safe.",11,MUTED,false));
+        setStatus("Network check complete",wifi?"Wi-Fi connection detected":cell?"Mobile data connection detected":"Network connection detected");
+        saveHistory("Network check: "+(wifi?"Wi-Fi":cell?"mobile data":"other")+(vpn?", VPN detected":""));
     }
 }
