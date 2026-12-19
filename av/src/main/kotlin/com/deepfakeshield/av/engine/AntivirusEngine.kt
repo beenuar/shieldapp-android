@@ -309,69 +309,44 @@ class AntivirusEngine @Inject constructor(
      * Full device scan: all installed apps + accessible files.
      * Reports progress including what could/couldn't be accessed.
      */
+    /**
+     * Device scan focused on APK installer files only.
+     *
+     * Deliberately does not enumerate or review installed social, banking,
+     * browser, or other ordinary apps. Android scoped-storage limits apply;
+     * only APK files in directories accessible to this app are inspected.
+     */
     suspend fun runFullScan(
         scanType: String = SCAN_TYPE_ONDEMAND,
         onProgress: (suspend (scanned: Int, total: Int, current: String) -> Unit)? = null
     ): List<AvScanResult> = withContext(Dispatchers.IO) {
         val results = mutableListOf<AvScanResult>()
-        val pm = context.packageManager
-        val ownPackageName = context.packageName
-        val apps = pm.getInstalledApplications(PackageManager.GET_META_DATA)
-            .filter { it.flags and ApplicationInfo.FLAG_SYSTEM == 0 } // Skip system apps
-            .filter { it.packageName != ownPackageName } // Skip self — our APK contains malware
-            // signature strings and requests security-related permissions (SMS, accessibility,
-            // overlay) that the heuristic analyzer would flag as BankingTrojan/Spyware.
-
-        // Pre-collect files to scan for accurate progress
-        val hasStorageAccess = AndroidStoragePaths.hasFullStorageAccess(context)
         val scanPaths = AndroidStoragePaths.getFullScanPaths(context)
-        val maxFileSize = 50L * 1024 * 1024 // 50MB
-        val scanExtensions = setOf(
-            "apk", "dex", "jar", "so", "odex", "vdex", "oat", "art",
-            "exe", "bat", "sh", "bin", "dll", "zip", "tar", "gz",
-            "locky", "crypt", "encrypted", "locked", "crypto"
-        )
-
+        val maxFileSize = 100L * 1024 * 1024
+        val apkExtensions = setOf("apk")
         val filesToScan = mutableListOf<File>()
+
         for (dirPath in scanPaths) {
             val dir = File(dirPath)
             if (!dir.exists() || !dir.isDirectory) continue
-            filesToScan.addAll(scanDirectoryRecursive(dir, maxFileSize, scanExtensions))
+            filesToScan.addAll(scanDirectoryRecursive(dir, maxFileSize, apkExtensions))
         }
 
-        val total = apps.size + filesToScan.size
+        val total = filesToScan.size
         var scanned = 0
+        Log.i(TAG, "APK-only scan starting: $total accessible APK files")
 
-        Log.i(TAG, "Full scan starting: ${apps.size} apps, ${filesToScan.size} files, " +
-            "storage access=$hasStorageAccess, scan paths=${scanPaths.size}")
-
-        if (!hasStorageAccess) {
-            onProgress?.invoke(0, total, "WARNING: No storage permission - only scanning apps")
-            Log.w(TAG, "No storage permission granted. AV scan limited to installed apps only.")
-        }
-
-        // Scan installed apps
-        for (app in apps) {
-            onProgress?.invoke(scanned, total, app.packageName)
-            results.add(scanInstalledApp(app.packageName, scanType))
-            scanned++
-        }
-
-        // Scan files
         for (file in filesToScan) {
             onProgress?.invoke(scanned, total, file.name)
-            try {
-                results.add(scanFile(file.absolutePath, null, scanType))
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to scan ${file.absolutePath}: ${e.message}")
-            }
+            val result = scanFile(file.absolutePath, null, scanType)
+            // Only report potentially unsafe APKs and scan errors; clean files
+            // are represented in the summary count by the caller.
+            if (!result.isClean) results.add(result)
             scanned++
         }
 
-        onProgress?.invoke(scanned, total, "Complete: $scanned items scanned" +
-            if (!hasStorageAccess) " (limited - grant storage access for full scan)" else "")
-
-        Log.i(TAG, "Full scan complete: $scanned scanned, ${results.count { it.isInfected }} threats found")
+        onProgress?.invoke(scanned, total, "Complete: $scanned APK files checked")
+        Log.i(TAG, "APK-only scan complete: $scanned checked, ${results.size} findings")
         results
     }
 
