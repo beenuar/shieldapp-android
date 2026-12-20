@@ -1,0 +1,85 @@
+name: Post-quantum cryptography
+
+# Scans for quantum-vulnerable cryptography on every pull request.
+#
+# Runs entirely in the runner with the bundled rule pack. Nothing leaves
+# GitHub: no account, no API key, no upload.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  # Lets findings appear inline on the diff rather than only in the log.
+  security-events: write
+  pull-requests: write
+
+jobs:
+  scan:
+    name: Scan for quantum-vulnerable cryptography
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Built from source because the CLI is not published to npm yet.
+      # The first version of this workflow ran `npx @cyblepqc/cli@latest`,
+      # which 404'd — and because the failure was swallowed, the check went
+      # green having scanned nothing. That is worse than no check at all,
+      # so the step below proves the scanner produced output before any
+      # verdict is reported.
+      - name: Build the scanner
+        run: |
+          git clone --depth 1 https://github.com/beenuar/cyble-pqc.git /tmp/cyblepqc 2>/dev/null \
+            || { echo "::warning::CyblePQC source is not available yet; skipping."; exit 0; }
+          cd /tmp/cyblepqc
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm --filter @cyblepqc/cli... build
+
+      - name: Scan
+        id: scan
+        continue-on-error: true
+        run: |
+          node /tmp/cyblepqc/packages/cli/dist/bin.js scan . \
+            --local \
+            --fail-on critical \
+            --format sarif \
+            --output cyblepqc.sarif
+
+      - name: Confirm the scan actually ran
+        if: always()
+        run: |
+          # Absence of output means the tool did not run. Reporting that as
+          # a clean result would tell the author their change is clear when
+          # nothing looked at it.
+          if [ ! -s cyblepqc.sarif ]; then
+            echo "::error::CyblePQC produced no output, so nothing was scanned."
+            echo "::error::This is a tooling failure, not a clean result."
+            exit 1
+          fi
+          echo "Scanned; $(jq '.runs[0].results | length' cyblepqc.sarif) result(s)."
+
+      - name: Upload findings to the Security tab
+        if: always() && hashFiles('cyblepqc.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: cyblepqc.sarif
+          category: cyblepqc
+
+      - name: Apply the gate
+        if: always()
+        run: |
+          if [ "${{ steps.scan.outcome }}" = "success" ]; then
+            echo "No findings at or above critical."
+            exit 0
+          fi
+          echo "::error::Quantum-vulnerable cryptography found. See the Security tab."
+          exit 1
